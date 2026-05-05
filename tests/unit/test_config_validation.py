@@ -150,12 +150,29 @@ class TestValidConfigs:
         assert cfg.output.protocol == "rtmps"
         assert cfg.output.container == "flv"
 
-    def test_private_ip_allowed(self) -> None:
-        # RFC1918 should NOT be blocked — local stack testing is legitimate.
+    def test_rfc1918_192168_allowed(self) -> None:
         cfg = FeedConfig.model_validate(
             make_feed(output=make_output(protocol="udp", destination="udp://192.168.1.50:5000"))
         )
         assert cfg.output.destination == "udp://192.168.1.50:5000"
+
+    def test_rfc1918_10_allowed(self) -> None:
+        cfg = FeedConfig.model_validate(
+            make_feed(output=make_output(protocol="udp", destination="udp://10.0.0.1:5000"))
+        )
+        assert cfg.output.destination == "udp://10.0.0.1:5000"
+
+    def test_rfc1918_172_allowed(self) -> None:
+        cfg = FeedConfig.model_validate(
+            make_feed(output=make_output(protocol="udp", destination="udp://172.16.0.1:5000"))
+        )
+        assert cfg.output.destination == "udp://172.16.0.1:5000"
+
+    def test_loopback_127_allowed(self) -> None:
+        cfg = FeedConfig.model_validate(
+            make_feed(output=make_output(destination="rtmp://127.0.0.1/live/key"))
+        )
+        assert cfg.output.destination == "rtmp://127.0.0.1/live/key"
 
     def test_destination_with_hostname(self) -> None:
         cfg = FeedConfig.model_validate(
@@ -252,17 +269,18 @@ class TestInvalidDestination:
                 make_feed(output=make_output(destination="pipe:1"))
             )
 
-    def test_loopback_address_rejected(self) -> None:
-        with pytest.raises(ValidationError):
-            FeedConfig.model_validate(
-                make_feed(output=make_output(destination="rtmp://127.0.0.1/live/key"))
-            )
+    def test_loopback_address_allowed(self) -> None:
+        # 127.x is a valid push destination for local testing (e.g. ffplay).
+        cfg = FeedConfig.model_validate(
+            make_feed(output=make_output(destination="rtmp://127.0.0.1/live/key"))
+        )
+        assert "127.0.0.1" in cfg.output.destination
 
-    def test_loopback_address_non_standard_rejected(self) -> None:
-        with pytest.raises(ValidationError):
-            FeedConfig.model_validate(
-                make_feed(output=make_output(destination="rtmp://127.0.0.2/live/key"))
-            )
+    def test_loopback_non_standard_allowed(self) -> None:
+        cfg = FeedConfig.model_validate(
+            make_feed(output=make_output(destination="rtmp://127.0.0.2/live/key"))
+        )
+        assert "127.0.0.2" in cfg.output.destination
 
     def test_link_local_address_rejected(self) -> None:
         with pytest.raises(ValidationError):

@@ -5,18 +5,22 @@ from urllib.parse import urlparse
 
 ALLOWED_SCHEMES = frozenset({"rtmp", "rtmps", "srt", "udp"})
 
+# Loopback (127.x) and RFC1918 are intentionally NOT blocked — pushing to a
+# local ffplay receiver or a LAN ingest is a normal CLI testing workflow.
+# Only block addresses that are never a valid unicast destination:
+#   169.254.0.0/16 — link-local (always a misconfiguration for a push dest)
+#   0.0.0.0/32    — unspecified / any-interface (not a real destination)
 _BLOCKED_NETWORKS: list[ipaddress.IPv4Network] = [
-    ipaddress.ip_network("127.0.0.0/8"),    # loopback
-    ipaddress.ip_network("169.254.0.0/16"), # link-local
-    ipaddress.ip_network("0.0.0.0/32"),     # unspecified
+    ipaddress.ip_network("169.254.0.0/16"),
+    ipaddress.ip_network("0.0.0.0/32"),
 ]
 
 
 def validate_destination_url(url: str) -> str:
-    """Check scheme whitelist and reject blocked IP ranges.
+    """Check scheme whitelist and reject invalid IP ranges.
 
-    RFC1918 addresses are allowed — local testing against a real stack is
-    legitimate for a CLI tool. Only the ranges listed in CLAUDE.md are blocked.
+    Loopback (127.0.0.0/8) and private (RFC1918) addresses are allowed —
+    local and LAN testing are legitimate use cases for a CLI tool.
     """
     parsed = urlparse(url)
 
@@ -39,8 +43,7 @@ def validate_destination_url(url: str) -> str:
     for network in _BLOCKED_NETWORKS:
         if addr in network:
             raise ValueError(
-                f"Destination address '{hostname}' is in a blocked range ({network}). "
-                "Use a real remote endpoint."
+                f"Destination address '{hostname}' is in a blocked range ({network})."
             )
 
     return url

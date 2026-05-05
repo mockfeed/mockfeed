@@ -261,7 +261,7 @@ Each preset should be researched against current AWS docs at implementation time
 This is a CLI on the user's own machine, but FFmpeg with user-controlled URLs is still risky. Validate:
 
 - **Whitelist protocols** in destination URLs: only `rtmp`, `rtmps`, `srt`, `udp`. Reject `file://`, `http://`, `pipe:`, `concat:`, etc.
-- **Reject obvious local addresses**: 127.0.0.0/8, 169.254.0.0/16, 0.0.0.0. Don't reject all RFC1918 — local testing is legitimate for a CLI tool, unlike a SaaS.
+- **Block specific dangerous addresses only**: reject `0.0.0.0` (broadcast risk) and link-local `169.254.0.0/16` (always misconfiguration). **Allow loopback (127.0.0.0/8) and RFC1918 private ranges (10.x, 172.16-31.x, 192.168.x)** — local and LAN testing is legitimate for a CLI tool, unlike a SaaS where these would be SSRF risks.
 - **Never use `shell=True`**. All subprocess calls are arg lists.
 - **Cap duration** at 24 hours by default to prevent runaway feeds. Allow override with `--no-duration-cap` flag for power users.
 
