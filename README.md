@@ -11,7 +11,7 @@ Generate test video feeds and push them to cloud video service endpoints (AWS Me
 ## Installation
 
 ```bash
-uv tool install git+https://github.com/israjur/mockfeed.git
+uv tool install git+https://github.com/IsrajurRahman/mockfeed.git
 ```
 
 Verify:
@@ -52,7 +52,7 @@ mockfeed presets list
 ## Development
 
 ```bash
-git clone https://github.com/israjur/mockfeed.git
+git clone https://github.com/IsrajurRahman/mockfeed.git
 cd mockfeed
 make install   # creates .venv and installs all deps
 make test      # run unit tests
