@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 @dataclass
 class ProgressEvent:
+    frame: int | None = None
     fps: float | None = None
     # Raw value from FFmpeg 'bitrate' key (e.g. '5002.8kbits/s' → 5002.8 kbits/s).
     bitrate_kbps: float | None = None
@@ -91,6 +92,7 @@ class ProgressParser:
     def _build_event(self, *, is_final: bool) -> ProgressEvent:
         c = self._current
         return ProgressEvent(
+            frame=_int(c.get("frame")),
             fps=_float(c.get("fps")),
             bitrate_kbps=_parse_bitrate(c.get("bitrate")),
             out_time_ms=_int(c.get("out_time_ms")),

@@ -20,6 +20,7 @@ class RunResult:
     last_progress: ProgressEvent | None
     stderr_tail: list[str]
     completed_normally: bool
+    was_interrupted: bool = False
 
 
 class FeedRunner:
@@ -87,9 +88,11 @@ class FeedRunner:
         )
         reader.start()
 
+        was_interrupted = False
         try:
             process.wait()
         except KeyboardInterrupt:
+            was_interrupted = True
             _terminate_process(process)
         finally:
             reader.join(timeout=2.0)
@@ -102,6 +105,7 @@ class FeedRunner:
             last_progress=progress_events[-1] if progress_events else None,
             stderr_tail=stderr_lines[-_STDERR_TAIL_LINES:],
             completed_normally=(exit_code == 0),
+            was_interrupted=was_interrupted,
         )
 
     def stop(self) -> None:
@@ -123,7 +127,12 @@ class FeedRunner:
 def _terminate_process(process: subprocess.Popen[bytes]) -> None:
     try:
         process.send_signal(signal.SIGTERM)
-        process.wait(timeout=_SIGTERM_WAIT_SECONDS)
+        try:
+            process.wait(timeout=_SIGTERM_WAIT_SECONDS)
+        except KeyboardInterrupt:
+            # Second Ctrl-C during graceful shutdown → kill immediately.
+            process.kill()
+            process.wait()
     except subprocess.TimeoutExpired:
         process.kill()
         process.wait()
