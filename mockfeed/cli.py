@@ -26,9 +26,17 @@ console = Console()
 
 @app.callback(invoke_without_command=True)
 def main(ctx: typer.Context) -> None:
-    if ctx.invoked_subcommand is None:
-        console.print("[yellow]Interactive mode coming soon.[/yellow]")
-        console.print("Run [bold]mockfeed --help[/bold] to see available commands.")
+    if ctx.invoked_subcommand is not None:
+        return
+
+    from mockfeed.interactive import run_interactive_flow
+
+    config = run_interactive_flow()
+    if config is None:
+        console.print("[dim]Cancelled.[/dim]")
+        raise typer.Exit(0)
+
+    _run_feed(config)
 
 
 @app.command()
@@ -76,8 +84,16 @@ def push(
         audio_track_count=audio_tracks,
         duration_seconds=duration,
     )
+    _run_feed(config)
 
-    display = FeedDisplay(destination=destination, duration_seconds=duration)
+
+# ---------------------------------------------------------------------------
+# Shared feed runner (used by both push and interactive mode)
+# ---------------------------------------------------------------------------
+
+def _run_feed(config: FeedConfig) -> None:
+    destination = config.output.destination
+    display = FeedDisplay(destination=destination, duration_seconds=config.duration_seconds)
     runner = FeedRunner(args=config, on_progress=display.update)
 
     console.print(f"\n  [bold cyan]mockfeed[/bold cyan] → {destination}\n")
@@ -97,7 +113,6 @@ def push(
                 )
                 raise typer.Exit(1) from exc
     except KeyboardInterrupt:
-        # Second Ctrl-C fired while runner was shutting down — just exit cleanly.
         console.print("\n[yellow]Force-stopped.[/yellow]")
         raise typer.Exit(1)
 
@@ -124,7 +139,7 @@ def push(
 
 
 # ---------------------------------------------------------------------------
-# Internal helpers
+# Config builder (used by push command)
 # ---------------------------------------------------------------------------
 
 def _build_config(
