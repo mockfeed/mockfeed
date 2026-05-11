@@ -1,0 +1,25 @@
+# Smoke-test feed — pushes MPEG-TS to a local UDP listener.
+# To receive it:  ffplay udp://127.0.0.1:5000
+# To run it:      mockfeed push --config examples/udp_localhost.yaml
+
+video:
+  resolution: 720p30
+  codec: h264
+  bitrate_kbps: 2500
+  pattern: smptebars
+  preset: veryfast
+  keyframe_interval_seconds: 2
+
+audio:
+  - codec: aac
+    channels: 2
+    sample_rate: 48000
+    bitrate_kbps: 128
+    source: sine_1khz
+    language: und
+
+output:
+  protocol: udp
+  destination: udp://127.0.0.1:5000
+
+duration_seconds: 30

@@ -1,0 +1,35 @@
+# RTMP push template — replace the destination with your endpoint.
+#
+# Usage:
+#   mockfeed push --config examples/rtmp_template.yaml \
+#                 --destination rtmp://<your-endpoint>/live/<stream-key>
+#
+# Override bitrate inline:
+#   mockfeed push --config examples/rtmp_template.yaml \
+#                 --destination rtmp://... --bitrate 3000
+#
+# Defaults below align with AWS Elemental MediaLive RTMP_PUSH requirements:
+#   H.264 main profile, AAC-LC audio, 2-second GOP for ABR repackaging.
+
+video:
+  resolution: 1080p30
+  codec: h264
+  bitrate_kbps: 5000
+  pattern: smptebars
+  preset: veryfast
+  keyframe_interval_seconds: 2
+
+audio:
+  - codec: aac
+    channels: 2
+    sample_rate: 48000
+    bitrate_kbps: 128
+    source: sine_1khz
+    language: eng
+
+output:
+  protocol: rtmp
+  destination: rtmp://placeholder.example.com/live/stream-key
+
+# Run until Ctrl-C by default; uncomment to cap duration:
+# duration_seconds: 600

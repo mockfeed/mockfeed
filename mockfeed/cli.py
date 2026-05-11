@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import time
+from pathlib import Path
 from typing import Annotated, Optional
 from urllib.parse import urlparse
 
@@ -11,8 +12,9 @@ from rich.live import Live
 
 from mockfeed import __version__
 from mockfeed.config.feed_config import AudioTrack, FeedConfig, OutputConfig, VideoConfig
+from mockfeed.config.loaders import ConfigLoadError, load_config_from_file, merge_cli_overrides
 from mockfeed.ffmpeg.runner import FeedRunner, RunResult
-from mockfeed.output.reporter import FeedDisplay, render_summary
+from mockfeed.output.reporter import FeedDisplay, render_config, render_summary
 
 app = typer.Typer(
     name="mockfeed",
@@ -47,44 +49,90 @@ def version() -> None:
 
 @app.command()
 def push(
+    config_file: Annotated[
+        Optional[Path],
+        typer.Option("--config", "-c", help="Load base config from a YAML file."),
+    ] = None,
     destination: Annotated[
-        str,
+        Optional[str],
         typer.Option(
             "--destination", "-d",
-            help="Push destination URL (rtmp://, rtmps://, srt://, udp://)",
+            help="Push destination URL (rtmp://, rtmps://, srt://, udp://). "
+                 "Required when --config is not provided.",
         ),
-    ],
+    ] = None,
     resolution: Annotated[
-        str,
-        typer.Option(help="Output resolution (480p30, 720p30, 720p60, 1080p30, 1080p60)"),
-    ] = "1080p30",
+        Optional[str],
+        typer.Option(help="Output resolution (480p30, 720p30, 720p60, 1080p30, 1080p60). "
+                         "Overrides --config when both are given."),
+    ] = None,
     codec: Annotated[
-        str,
-        typer.Option(help="Video codec (h264, hevc)"),
-    ] = "h264",
+        Optional[str],
+        typer.Option(help="Video codec: h264 or hevc. Overrides --config."),
+    ] = None,
     bitrate: Annotated[
-        int,
-        typer.Option(help="Video bitrate in kbps (500–20000)"),
-    ] = 5000,
+        Optional[int],
+        typer.Option(help="Video bitrate in kbps (500–20000). Overrides --config."),
+    ] = None,
     audio_tracks: Annotated[
-        int,
-        typer.Option(help="Number of audio tracks (1–8)"),
-    ] = 1,
+        Optional[int],
+        typer.Option(help="Number of audio tracks (1–8). Overrides --config."),
+    ] = None,
     duration: Annotated[
         Optional[int],
-        typer.Option(help="Feed duration in seconds (10–86400); omit to run until Ctrl-C"),
+        typer.Option(help="Feed duration in seconds (10–86400). Overrides --config."),
     ] = None,
 ) -> None:
     """Push a synthetic test video feed to a destination URL."""
-    config = _build_config(
-        destination=destination,
-        resolution=resolution,
-        codec=codec,
-        bitrate_kbps=bitrate,
-        audio_track_count=audio_tracks,
-        duration_seconds=duration,
-    )
+    if config_file is not None:
+        config = _load_and_merge(
+            config_file=config_file,
+            destination=destination,
+            resolution=resolution,
+            codec=codec,
+            bitrate_kbps=bitrate,
+            audio_track_count=audio_tracks,
+            duration_seconds=duration,
+        )
+    else:
+        if destination is None:
+            console.print(
+                "[bold red]Error:[/bold red] --destination is required "
+                "when --config is not provided."
+            )
+            raise typer.Exit(1)
+        config = _build_config(
+            destination=destination,
+            resolution=resolution or "1080p30",
+            codec=codec or "h264",
+            bitrate_kbps=bitrate or 5000,
+            audio_track_count=audio_tracks or 1,
+            duration_seconds=duration,
+        )
+
     _run_feed(config)
+
+
+@app.command()
+def validate(
+    path: Annotated[
+        Path,
+        typer.Argument(help="Path to the config YAML file to validate."),
+    ],
+) -> None:
+    """Validate a config YAML file without running a feed.
+
+    Exits 0 if the file is valid, non-zero otherwise.
+    """
+    try:
+        config = load_config_from_file(path)
+    except ConfigLoadError as exc:
+        console.print(f"[bold red]Invalid config:[/bold red] {path}\n")
+        console.print(str(exc))
+        raise typer.Exit(1)
+
+    console.print(f"[bold green]Config is valid[/bold green]  —  {path}\n")
+    console.print(render_config(config))
 
 
 # ---------------------------------------------------------------------------
@@ -139,8 +187,48 @@ def _run_feed(config: FeedConfig) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Config builder (used by push command)
+# Config builders
 # ---------------------------------------------------------------------------
+
+def _load_and_merge(
+    *,
+    config_file: Path,
+    destination: str | None,
+    resolution: str | None,
+    codec: str | None,
+    bitrate_kbps: int | None,
+    audio_track_count: int | None,
+    duration_seconds: int | None,
+) -> FeedConfig:
+    try:
+        config = load_config_from_file(config_file)
+    except ConfigLoadError as exc:
+        console.print(f"[bold red]Config error:[/bold red]\n{exc}")
+        raise typer.Exit(1) from exc
+
+    overrides: dict = {}
+    if destination is not None:
+        overrides["destination"] = destination
+    if resolution is not None:
+        overrides["resolution"] = resolution
+    if codec is not None:
+        overrides["codec"] = codec
+    if bitrate_kbps is not None:
+        overrides["bitrate_kbps"] = bitrate_kbps
+    if audio_track_count is not None:
+        overrides["audio_track_count"] = audio_track_count
+    if duration_seconds is not None:
+        overrides["duration_seconds"] = duration_seconds
+
+    if not overrides:
+        return config
+
+    try:
+        return merge_cli_overrides(config, overrides)
+    except ConfigLoadError as exc:
+        console.print(f"[bold red]Config error:[/bold red]\n{exc}")
+        raise typer.Exit(1) from exc
+
 
 def _build_config(
     *,

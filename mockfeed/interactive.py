@@ -6,11 +6,10 @@ from urllib.parse import urlparse
 import questionary
 from pydantic import ValidationError
 from rich.console import Console
-from rich.panel import Panel
-from rich.table import Table
 
 from mockfeed.config.feed_config import AudioTrack, FeedConfig, OutputConfig, VideoConfig
 from mockfeed.config.validators import validate_destination_url
+from mockfeed.output.reporter import render_config
 
 console = Console()
 
@@ -22,11 +21,6 @@ _DEFAULT_BITRATE: dict[str, int] = {
     "1080p60": 8000,
 }
 
-_CHANNEL_LABELS: dict[int, str] = {
-    1: "mono",
-    2: "stereo",
-    6: "5.1 surround",
-}
 
 
 def run_interactive_flow() -> FeedConfig | None:
@@ -164,7 +158,7 @@ def _ask_custom_config() -> FeedConfig | None:
 
     # Summary + confirm
     console.print()
-    _show_summary(config)
+    console.print(render_config(config))
 
     confirmed = questionary.confirm("Start feed?", default=True).ask()
     if not confirmed:
@@ -245,36 +239,6 @@ def _ask_duration() -> int | None | object:
         return int(raw_custom)
 
     return raw  # int from the preset choices
-
-
-# ---------------------------------------------------------------------------
-# Summary panel
-# ---------------------------------------------------------------------------
-
-def _show_summary(config: FeedConfig) -> None:
-    grid = Table.grid(padding=(0, 2))
-    grid.add_column(style="dim", width=20)
-    grid.add_column()
-
-    v = config.video
-    grid.add_row("Resolution", v.resolution)
-    grid.add_row("Codec", v.codec.upper())
-    grid.add_row("Bitrate", f"{v.bitrate_kbps} kbps")
-
-    for i, track in enumerate(config.audio):
-        label = "Audio" if len(config.audio) == 1 else f"Audio track {i + 1}"
-        ch = _CHANNEL_LABELS.get(track.channels, str(track.channels))
-        grid.add_row(label, f"{track.codec.upper()}, {ch}, lang={track.language}, {track.bitrate_kbps} kbps")
-
-    grid.add_row("Protocol", config.output.protocol.upper())
-    grid.add_row("Destination", config.output.destination)
-
-    dur = f"{config.duration_seconds}s" if config.duration_seconds else "until stopped (Ctrl-C)"
-    grid.add_row("Duration", dur)
-
-    console.print(
-        Panel(grid, title="[bold cyan]Feed configuration[/bold cyan]", border_style="cyan")
-    )
 
 
 # ---------------------------------------------------------------------------

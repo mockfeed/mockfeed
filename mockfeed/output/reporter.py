@@ -2,11 +2,15 @@ from __future__ import annotations
 
 import threading
 import time
+from typing import TYPE_CHECKING
 
 from rich.panel import Panel
 from rich.table import Table
 
 from mockfeed.ffmpeg.progress_parser import ProgressEvent
+
+if TYPE_CHECKING:
+    from mockfeed.config.feed_config import FeedConfig
 
 
 class FeedDisplay:
@@ -33,6 +37,34 @@ class FeedDisplay:
             event = self._event
         elapsed = time.monotonic() - self._start
         return _render_panel(event, elapsed, self._destination, self._duration)
+
+
+_CHANNEL_LABELS: dict[int, str] = {1: "mono", 2: "stereo", 6: "5.1"}
+
+
+def render_config(config: FeedConfig) -> Panel:
+    """One-shot panel summarising a resolved :class:`FeedConfig`."""
+    grid = Table.grid(padding=(0, 2))
+    grid.add_column(style="dim", width=20)
+    grid.add_column()
+
+    v = config.video
+    grid.add_row("Resolution", v.resolution)
+    grid.add_row("Codec", v.codec.upper())
+    grid.add_row("Bitrate", f"{v.bitrate_kbps} kbps")
+
+    for i, track in enumerate(config.audio):
+        label = "Audio" if len(config.audio) == 1 else f"Audio track {i + 1}"
+        ch = _CHANNEL_LABELS.get(track.channels, str(track.channels))
+        grid.add_row(label, f"{track.codec.upper()}, {ch}, lang={track.language}, {track.bitrate_kbps} kbps")
+
+    grid.add_row("Protocol", config.output.protocol.upper())
+    grid.add_row("Destination", config.output.destination)
+
+    dur = f"{config.duration_seconds}s" if config.duration_seconds else "until stopped (Ctrl-C)"
+    grid.add_row("Duration", dur)
+
+    return Panel(grid, title="[bold cyan]Feed configuration[/bold cyan]", border_style="cyan")
 
 
 def render_summary(result_event: ProgressEvent | None, elapsed: float) -> Panel:
