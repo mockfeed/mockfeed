@@ -25,6 +25,8 @@ class VideoConfig(BaseModel):
     pattern: Literal["smptebars", "testsrc2", "mandelbrot", "color"] = "smptebars"
     preset: Literal["ultrafast", "veryfast", "fast", "medium"] = "veryfast"
     keyframe_interval_seconds: Annotated[int, Field(ge=1, le=10)] = 2
+    bframes: Annotated[int, Field(ge=0, le=16)] = 2
+    pix_fmt: Literal["yuv420p", "yuv422p", "yuv444p"] = "yuv420p"
 
 
 class AudioTrack(BaseModel):
@@ -34,6 +36,7 @@ class AudioTrack(BaseModel):
     bitrate_kbps: Annotated[int, Field(ge=32, le=640)] = 128
     source: Literal["sine_1khz", "silence", "pink_noise"] = "sine_1khz"
     language: str = "und"
+    profile: Literal["aac_low", "aac_he", "aac_he_v2"] | None = None
 
     @field_validator("language")
     @classmethod

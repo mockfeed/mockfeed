@@ -105,6 +105,8 @@ def _video_encoder_args(video: VideoConfig) -> list[str]:
             "-g", str(gop),
             "-keyint_min", str(gop),
             "-sc_threshold", "0",
+            "-bf", str(video.bframes),
+            "-pix_fmt", video.pix_fmt,
         ]
     else:  # hevc / libx265
         return [
@@ -116,6 +118,8 @@ def _video_encoder_args(video: VideoConfig) -> list[str]:
             "-g", str(gop),
             "-keyint_min", str(gop),
             "-x265-params", "scenecut=0",
+            "-bf", str(video.bframes),
+            "-pix_fmt", video.pix_fmt,
         ]
 
 
@@ -125,8 +129,10 @@ def _audio_encoder_args(tracks: list[AudioTrack]) -> list[str]:
         codec = _AUDIO_CODEC[track.codec]
         # Use a:N stream specifiers so each flag targets the correct output audio stream
         # rather than the Nth output stream overall (which would be video for N=0).
+        args += [f"-c:a:{i}", codec]
+        if track.profile is not None:
+            args += [f"-profile:a:{i}", track.profile]
         args += [
-            f"-c:a:{i}", codec,
             f"-b:a:{i}", f"{track.bitrate_kbps}k",
             f"-ac:a:{i}", str(track.channels),
             f"-ar:a:{i}", str(track.sample_rate),

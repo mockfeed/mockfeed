@@ -1,0 +1,57 @@
+# AWS Elemental MediaLive — RTMP_PUSH input preset
+#
+# AWS documentation (citations verified: 2026-05-13):
+#   https://docs.aws.amazon.com/medialive/latest/ug/planning-rtmp-push.html
+#   https://docs.aws.amazon.com/medialive/latest/ug/input-specification.html
+#   https://docs.aws.amazon.com/solutions/latest/live-streaming-on-aws/rtmp-push-rtp-push-input-configuration.html
+#
+# Key encoding requirements:
+#   - H.264 main profile — required for MediaLive decoder compatibility
+#   - Constant bitrate — MediaLive RTMP ingest requires predictable bitrate
+#   - B-frames disabled (bframes: 0) — AWS Elemental documents B-frame removal
+#     as required for live streaming; B-frames force decoders to buffer the full
+#     GOP before display, adding latency at every hop
+#   - yuv420p chroma — SMPTE bars from lavfi can output non-420 formats;
+#     MediaLive and most downstream decoders require 4:2:0
+#   - AAC-LC (profile: aac_low) — AWS Elemental consistently requires AAC-LC
+#     specifically; being explicit prevents drift if libavcodec changes defaults
+#   - AAC stereo audio at 48 kHz sample rate
+#   - 2-second GOP — required when the MediaLive channel has ABR output groups;
+#     MediaLive uses GOP boundaries to align HLS/DASH segment cuts
+#   - FLV container (imposed by RTMP transport)
+#
+# Usage:
+#   mockfeed push --preset aws-medialive-rtmp \
+#                 --destination rtmp://<input-url>/<app>/<stream-key>
+#
+# The input URL appears on the MediaLive channel's Input tab after you create
+# an RTMP_PUSH input.  Both primary and backup endpoints are provided; test
+# with the primary first.
+
+name: aws-medialive-rtmp
+description: >-
+  RTMP_PUSH input for AWS Elemental MediaLive. H.264 main profile, no B-frames,
+  AAC-LC stereo, 2-second GOP alignment for ABR output groups.
+
+video:
+  resolution: 1080p30
+  codec: h264
+  bitrate_kbps: 5000
+  pattern: smptebars
+  preset: veryfast
+  keyframe_interval_seconds: 2
+  bframes: 0
+
+audio:
+  - codec: aac
+    channels: 2
+    sample_rate: 48000
+    bitrate_kbps: 128
+    source: sine_1khz
+    language: eng
+    profile: aac_low
+
+output:
+  protocol: rtmp
+  # Replace with your MediaLive RTMP_PUSH input URL at runtime via --destination.
+  destination: rtmp://placeholder.example.com/live/stream-key

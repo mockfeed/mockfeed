@@ -8,8 +8,10 @@ from pydantic import ValidationError
 from rich.console import Console
 
 from mockfeed.config.feed_config import AudioTrack, FeedConfig, OutputConfig, VideoConfig
+from mockfeed.config.loaders import ConfigLoadError, load_preset_config
 from mockfeed.config.validators import validate_destination_url
 from mockfeed.output.reporter import render_config
+from mockfeed.presets.registry import preset_registry
 
 console = Console()
 
@@ -34,13 +36,9 @@ def run_interactive_flow() -> FeedConfig | None:
         "How do you want to configure this feed?",
         choices=[
             questionary.Choice("Build a custom feed", value="custom"),
+            questionary.Choice("Use a preset", value="preset"),
             questionary.Choice(
-                "Use a preset  → coming in Step 7",
-                value="preset",
-                disabled="not yet implemented",
-            ),
-            questionary.Choice(
-                "Load from config file  → coming in Step 6",
+                "Load from config file  → coming soon",
                 value="file",
                 disabled="not yet implemented",
             ),
@@ -50,7 +48,63 @@ def run_interactive_flow() -> FeedConfig | None:
     if mode is None:
         return None
 
+    if mode == "preset":
+        return _ask_preset_config()
+
     return _ask_custom_config()
+
+
+# ---------------------------------------------------------------------------
+# Preset config flow
+# ---------------------------------------------------------------------------
+
+def _ask_preset_config() -> FeedConfig | None:
+    presets = preset_registry.list_presets()
+    if not presets:
+        console.print("[yellow]No presets available.[/yellow]")
+        return None
+
+    choices = [
+        questionary.Choice(f"{m.name}  —  {m.description}", value=m.name)
+        for m in presets
+    ]
+
+    name = questionary.select("Choose a preset:", choices=choices).ask()
+    if name is None:
+        return None
+
+    preset_data = preset_registry.get_preset(name)
+    protocol: str = (preset_data.get("output") or {}).get("protocol", "rtmp")  # type: ignore[union-attr]
+
+    console.print()
+    destination = questionary.text(
+        "Destination URL:",
+        validate=_dest_validator(protocol),
+    ).ask()
+    if destination is None:
+        return None
+
+    duration = _ask_duration()
+    if duration is _CANCELLED:
+        return None
+
+    try:
+        config = load_preset_config(preset_data, destination)
+    except ConfigLoadError as exc:
+        console.print(f"\n[bold red]Preset config error:[/bold red] {exc}")
+        return None
+
+    # Apply user's duration choice on top of the preset default.
+    config = config.model_copy(update={"duration_seconds": duration})
+
+    console.print()
+    console.print(render_config(config))
+
+    confirmed = questionary.confirm("Start feed?", default=True).ask()
+    if not confirmed:
+        return None
+
+    return config
 
 
 # ---------------------------------------------------------------------------

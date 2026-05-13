@@ -12,9 +12,15 @@ from rich.live import Live
 
 from mockfeed import __version__
 from mockfeed.config.feed_config import AudioTrack, FeedConfig, OutputConfig, VideoConfig
-from mockfeed.config.loaders import ConfigLoadError, load_config_from_file, merge_cli_overrides
+from mockfeed.config.loaders import (
+    ConfigLoadError,
+    load_config_from_file,
+    load_preset_config,
+    merge_cli_overrides,
+)
 from mockfeed.ffmpeg.runner import FeedRunner, RunResult
 from mockfeed.output.reporter import FeedDisplay, render_config, render_summary
+from mockfeed.presets.registry import preset_registry
 
 app = typer.Typer(
     name="mockfeed",
@@ -22,6 +28,13 @@ app = typer.Typer(
     no_args_is_help=False,
     add_completion=False,
 )
+
+presets_app = typer.Typer(
+    name="presets",
+    help="List and inspect cloud service presets.",
+    no_args_is_help=True,
+)
+app.add_typer(presets_app, name="presets")
 
 console = Console()
 
@@ -41,6 +54,40 @@ def main(ctx: typer.Context) -> None:
     _run_feed(config)
 
 
+@presets_app.command("list")
+def presets_list() -> None:
+    """List all available cloud service presets."""
+    from rich.table import Table
+
+    table = Table(show_header=True, header_style="bold cyan", box=None, padding=(0, 2))
+    table.add_column("Name", style="bold")
+    table.add_column("Description")
+
+    for meta in preset_registry.list_presets():
+        table.add_row(meta.name, meta.description)
+
+    console.print()
+    console.print(table)
+    console.print()
+
+
+@presets_app.command("show")
+def presets_show(
+    name: Annotated[str, typer.Argument(help="Preset name (e.g. aws-medialive-rtmp).")],
+) -> None:
+    """Show the full YAML configuration of a preset."""
+    from rich.syntax import Syntax
+
+    try:
+        raw = preset_registry.get_preset_raw(name)
+    except KeyError as exc:
+        console.print(f"[bold red]Error:[/bold red] {exc}")
+        raise typer.Exit(1)
+
+    console.print()
+    console.print(Syntax(raw, "yaml", theme="monokai", line_numbers=False))
+
+
 @app.command()
 def version() -> None:
     """Show the mockfeed version and exit."""
@@ -53,38 +100,65 @@ def push(
         Optional[Path],
         typer.Option("--config", "-c", help="Load base config from a YAML file."),
     ] = None,
+    preset: Annotated[
+        Optional[str],
+        typer.Option(
+            "--preset", "-p",
+            help="Load base config from a named preset (e.g. aws-medialive-rtmp). "
+                 "Run 'mockfeed presets list' to see all presets.",
+        ),
+    ] = None,
     destination: Annotated[
         Optional[str],
         typer.Option(
             "--destination", "-d",
             help="Push destination URL (rtmp://, rtmps://, srt://, udp://). "
-                 "Required when --config is not provided.",
+                 "Required when --config/--preset is not provided.",
         ),
     ] = None,
     resolution: Annotated[
         Optional[str],
         typer.Option(help="Output resolution (480p30, 720p30, 720p60, 1080p30, 1080p60). "
-                         "Overrides --config when both are given."),
+                         "Overrides --config/--preset when both are given."),
     ] = None,
     codec: Annotated[
         Optional[str],
-        typer.Option(help="Video codec: h264 or hevc. Overrides --config."),
+        typer.Option(help="Video codec: h264 or hevc. Overrides --config/--preset."),
     ] = None,
     bitrate: Annotated[
         Optional[int],
-        typer.Option(help="Video bitrate in kbps (500–20000). Overrides --config."),
+        typer.Option(help="Video bitrate in kbps (500–20000). Overrides --config/--preset."),
     ] = None,
     audio_tracks: Annotated[
         Optional[int],
-        typer.Option(help="Number of audio tracks (1–8). Overrides --config."),
+        typer.Option(help="Number of audio tracks (1–8). Overrides --config/--preset."),
     ] = None,
     duration: Annotated[
         Optional[int],
-        typer.Option(help="Feed duration in seconds (10–86400). Overrides --config."),
+        typer.Option(help="Feed duration in seconds (10–86400). Overrides --config/--preset."),
     ] = None,
 ) -> None:
     """Push a synthetic test video feed to a destination URL."""
-    if config_file is not None:
+    if config_file is not None and preset is not None:
+        console.print("[bold red]Error:[/bold red] --config and --preset are mutually exclusive.")
+        raise typer.Exit(1)
+
+    if preset is not None:
+        if destination is None:
+            console.print(
+                "[bold red]Error:[/bold red] --destination is required when using --preset."
+            )
+            raise typer.Exit(1)
+        config = _load_preset_and_merge(
+            preset_name=preset,
+            destination=destination,
+            resolution=resolution,
+            codec=codec,
+            bitrate_kbps=bitrate,
+            audio_track_count=audio_tracks,
+            duration_seconds=duration,
+        )
+    elif config_file is not None:
         config = _load_and_merge(
             config_file=config_file,
             destination=destination,
@@ -189,6 +263,50 @@ def _run_feed(config: FeedConfig) -> None:
 # ---------------------------------------------------------------------------
 # Config builders
 # ---------------------------------------------------------------------------
+
+def _load_preset_and_merge(
+    *,
+    preset_name: str,
+    destination: str,
+    resolution: str | None,
+    codec: str | None,
+    bitrate_kbps: int | None,
+    audio_track_count: int | None,
+    duration_seconds: int | None,
+) -> FeedConfig:
+    try:
+        preset_data = preset_registry.get_preset(preset_name)
+    except KeyError as exc:
+        console.print(f"[bold red]Preset error:[/bold red] {exc}")
+        raise typer.Exit(1)
+
+    try:
+        config = load_preset_config(preset_data, destination)
+    except ConfigLoadError as exc:
+        console.print(f"[bold red]Config error:[/bold red]\n{exc}")
+        raise typer.Exit(1)
+
+    overrides: dict = {}
+    if resolution is not None:
+        overrides["resolution"] = resolution
+    if codec is not None:
+        overrides["codec"] = codec
+    if bitrate_kbps is not None:
+        overrides["bitrate_kbps"] = bitrate_kbps
+    if audio_track_count is not None:
+        overrides["audio_track_count"] = audio_track_count
+    if duration_seconds is not None:
+        overrides["duration_seconds"] = duration_seconds
+
+    if not overrides:
+        return config
+
+    try:
+        return merge_cli_overrides(config, overrides)
+    except ConfigLoadError as exc:
+        console.print(f"[bold red]Config error:[/bold red]\n{exc}")
+        raise typer.Exit(1)
+
 
 def _load_and_merge(
     *,

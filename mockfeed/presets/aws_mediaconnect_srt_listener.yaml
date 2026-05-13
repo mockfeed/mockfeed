@@ -1,0 +1,57 @@
+# AWS MediaConnect — SRT listener source preset
+#
+# AWS documentation root (citations verified: 2026-05-13):
+#   https://docs.aws.amazon.com/mediaconnect/latest/ug/
+#
+# Note: no specific deep-link is cited here because exact page URLs in the
+# MediaConnect user guide were not verified at time of writing. Consult the
+# documentation root above and search for "SRT listener source".
+#
+# Architecture: caller vs. listener
+#   In SRT listener mode, MediaConnect opens a port and waits for a connection.
+#   This tool acts as the SRT *caller* and connects outbound to the MediaConnect
+#   ingest endpoint.  The destination URL format is:
+#     srt://<flow-source-ingest-ip>:<port>
+#   To tune SRT latency (AWS recommends starting at 2 000 ms), append query
+#   parameters that FFmpeg's libsrt understands, e.g.:
+#     srt://<ip>:<port>?latency=2000000   (FFmpeg expects microseconds)
+#
+# Key encoding requirements:
+#   - MPEG-TS container — SRT is a transport protocol; MediaConnect receives TS
+#   - H.264 video (MediaConnect passes through any codec carried in MPEG-TS)
+#   - AAC audio at 48 kHz
+#   - Constant bitrate for predictable SRT bandwidth reservation
+#   - 2-second GOP alignment is recommended for ABR downstream output groups
+#   - No encryption required for initial testing; add ?passphrase=<key> for AES
+#
+# Usage:
+#   mockfeed push --preset aws-mediaconnect-srt-listener \
+#                 --destination "srt://<ingest-ip>:<port>?latency=2000000"
+#
+# The ingest IP and port appear on the MediaConnect flow's Source tab.
+
+name: aws-mediaconnect-srt-listener
+description: >-
+  SRT caller feed to AWS MediaConnect SRT listener source. MPEG-TS/H.264/AAC,
+  connects to the MediaConnect flow ingest endpoint.
+
+video:
+  resolution: 1080p30
+  codec: h264
+  bitrate_kbps: 5000
+  pattern: smptebars
+  preset: veryfast
+  keyframe_interval_seconds: 2
+
+audio:
+  - codec: aac
+    channels: 2
+    sample_rate: 48000
+    bitrate_kbps: 128
+    source: sine_1khz
+    language: eng
+
+output:
+  protocol: srt
+  # Replace with your MediaConnect flow source ingest IP and port at runtime via --destination.
+  destination: srt://placeholder.example.com:9998

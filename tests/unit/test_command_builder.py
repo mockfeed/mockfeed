@@ -25,6 +25,8 @@ def _video(
     pattern: str = "smptebars",
     preset: str = "veryfast",
     keyframe_interval_seconds: int = 2,
+    bframes: int = 2,
+    pix_fmt: str = "yuv420p",
 ) -> VideoConfig:
     return VideoConfig(
         resolution=resolution,  # type: ignore[arg-type]
@@ -33,6 +35,8 @@ def _video(
         pattern=pattern,  # type: ignore[arg-type]
         preset=preset,  # type: ignore[arg-type]
         keyframe_interval_seconds=keyframe_interval_seconds,
+        bframes=bframes,
+        pix_fmt=pix_fmt,  # type: ignore[arg-type]
     )
 
 
@@ -43,6 +47,7 @@ def _audio(
     bitrate_kbps: int = 128,
     source: str = "sine_1khz",
     language: str = "und",
+    profile: str | None = None,
 ) -> AudioTrack:
     return AudioTrack(
         codec=codec,  # type: ignore[arg-type]
@@ -51,6 +56,7 @@ def _audio(
         bitrate_kbps=bitrate_kbps,
         source=source,  # type: ignore[arg-type]
         language=language,
+        profile=profile,  # type: ignore[arg-type]
     )
 
 
@@ -107,6 +113,7 @@ class TestMinimalH264Rtmp:
             "-c:v", "libx264", "-preset", "veryfast", "-profile:v", "main",
             "-b:v", "5000k", "-maxrate", "5000k", "-bufsize", "10000k",
             "-g", "60", "-keyint_min", "60", "-sc_threshold", "0",
+            "-bf", "2", "-pix_fmt", "yuv420p",
             # audio encoder (track 0, language=und)
             "-c:a:0", "aac", "-b:a:0", "128k", "-ac:a:0", "2", "-ar:a:0", "48000",
             "-metadata:s:a:0", "language=und",
@@ -152,6 +159,7 @@ class TestTwoAudioTracks:
             "-c:v", "libx264", "-preset", "veryfast", "-profile:v", "main",
             "-b:v", "5000k", "-maxrate", "5000k", "-bufsize", "10000k",
             "-g", "60", "-keyint_min", "60", "-sc_threshold", "0",
+            "-bf", "2", "-pix_fmt", "yuv420p",
             "-c:a:0", "aac", "-b:a:0", "128k", "-ac:a:0", "2", "-ar:a:0", "48000",
             "-metadata:s:a:0", "language=eng",
             "-c:a:1", "aac", "-b:a:1", "128k", "-ac:a:1", "2", "-ar:a:1", "48000",
@@ -196,6 +204,7 @@ class TestHevcUdp:
             "-b:v", "5000k", "-maxrate", "5000k", "-bufsize", "10000k",
             "-g", "60", "-keyint_min", "60",
             "-x265-params", "scenecut=0",
+            "-bf", "2", "-pix_fmt", "yuv420p",
             "-c:a:0", "aac", "-b:a:0", "128k", "-ac:a:0", "2", "-ar:a:0", "48000",
             "-metadata:s:a:0", "language=und",
             "-f", "mpegts",
@@ -238,6 +247,7 @@ class TestSrtOutput:
             "-c:v", "libx264", "-preset", "veryfast", "-profile:v", "main",
             "-b:v", "5000k", "-maxrate", "5000k", "-bufsize", "10000k",
             "-g", "60", "-keyint_min", "60", "-sc_threshold", "0",
+            "-bf", "2", "-pix_fmt", "yuv420p",
             "-c:a:0", "aac", "-b:a:0", "128k", "-ac:a:0", "2", "-ar:a:0", "48000",
             "-metadata:s:a:0", "language=und",
             "-f", "mpegts",
@@ -494,3 +504,79 @@ class TestOutputArgs:
     def test_rtmps_flv(self) -> None:
         out = _output(protocol="rtmps", destination="rtmps://ingest.example.com/live/key")
         assert _output_args(out) == ["-f", "flv", "rtmps://ingest.example.com/live/key"]
+
+
+# ---------------------------------------------------------------------------
+# Test 15: B-frames and pixel format flags
+# ---------------------------------------------------------------------------
+
+class TestBframesAndPixFmt:
+    def test_default_bframes_emits_bf_2(self) -> None:
+        args = _video_encoder_args(_video())  # default bframes=2
+        assert "-bf" in args
+        assert args[args.index("-bf") + 1] == "2"
+
+    def test_bframes_zero_emits_bf_0(self) -> None:
+        args = _video_encoder_args(_video(bframes=0))
+        assert args[args.index("-bf") + 1] == "0"
+
+    def test_bframes_8_emits_bf_8(self) -> None:
+        args = _video_encoder_args(_video(bframes=8))
+        assert args[args.index("-bf") + 1] == "8"
+
+    def test_default_pix_fmt_emits_yuv420p(self) -> None:
+        args = _video_encoder_args(_video())
+        assert "-pix_fmt" in args
+        assert args[args.index("-pix_fmt") + 1] == "yuv420p"
+
+    def test_yuv422p_pix_fmt(self) -> None:
+        args = _video_encoder_args(_video(pix_fmt="yuv422p"))
+        assert args[args.index("-pix_fmt") + 1] == "yuv422p"
+
+    def test_bf_before_audio_in_full_command(self) -> None:
+        cmd = build_command(_feed(video=_video(bframes=0)))
+        bf_idx = cmd.index("-bf")
+        ca_idx = cmd.index("-c:a:0")
+        assert bf_idx < ca_idx
+
+    def test_hevc_also_emits_bf_and_pix_fmt(self) -> None:
+        args = _video_encoder_args(_video(codec="hevc", bframes=0))
+        assert "-bf" in args
+        assert args[args.index("-bf") + 1] == "0"
+        assert "-pix_fmt" in args
+
+
+# ---------------------------------------------------------------------------
+# Test 16: Audio profile flag
+# ---------------------------------------------------------------------------
+
+class TestAudioProfile:
+    def test_profile_none_not_emitted(self) -> None:
+        args = _audio_encoder_args([_audio(profile=None)])
+        assert "-profile:a:0" not in args
+
+    def test_aac_low_profile_emitted(self) -> None:
+        args = _audio_encoder_args([_audio(profile="aac_low")])
+        assert "-profile:a:0" in args
+        assert args[args.index("-profile:a:0") + 1] == "aac_low"
+
+    def test_aac_he_profile_emitted(self) -> None:
+        args = _audio_encoder_args([_audio(profile="aac_he")])
+        assert args[args.index("-profile:a:0") + 1] == "aac_he"
+
+    def test_profile_placed_after_codec(self) -> None:
+        args = _audio_encoder_args([_audio(profile="aac_low")])
+        codec_idx = args.index("-c:a:0")
+        profile_idx = args.index("-profile:a:0")
+        assert codec_idx < profile_idx
+
+    def test_profile_only_for_track_with_it_set(self) -> None:
+        tracks = [_audio(language="eng", profile="aac_low"), _audio(language="spa", profile=None)]
+        args = _audio_encoder_args(tracks)
+        assert "-profile:a:0" in args
+        assert "-profile:a:1" not in args
+
+    def test_full_command_with_aac_low_profile(self) -> None:
+        cmd = build_command(_feed(audio=[_audio(profile="aac_low")]))
+        assert "-profile:a:0" in cmd
+        assert cmd[cmd.index("-profile:a:0") + 1] == "aac_low"

@@ -102,6 +102,35 @@ def merge_cli_overrides(config: FeedConfig, overrides: dict) -> FeedConfig:
     return config.model_copy(update=top)
 
 
+def load_preset_config(preset_data: dict, destination: str) -> FeedConfig:
+    """Build a :class:`FeedConfig` from a preset dict, injecting *destination*.
+
+    *preset_data* is the raw dict returned by
+    :meth:`~mockfeed.presets.registry._PresetRegistry.get_preset`.  The
+    ``name`` and ``description`` fields (present in preset YAMLs but not part
+    of :class:`FeedConfig`) are stripped automatically.
+
+    The protocol is always derived from *destination*'s URL scheme so that the
+    user can redirect a preset to any supported transport (e.g. UDP for local
+    smoke-testing an RTMP preset).  The :class:`OutputConfig` validator still
+    rejects disallowed schemes and blocked IP ranges.
+
+    Raises :class:`ConfigLoadError` on any schema violation.
+    """
+    data = {k: v for k, v in preset_data.items() if k not in ("name", "description")}
+    protocol = urlparse(destination).scheme
+    data["output"] = {"protocol": protocol, "destination": destination}
+
+    try:
+        return FeedConfig.model_validate(data)
+    except ValidationError as exc:
+        lines = ["Preset config is invalid:"]
+        for error in exc.errors():
+            loc = " → ".join(str(x) for x in error["loc"])
+            lines.append(f"  • {loc}: {error['msg']}")
+        raise ConfigLoadError("\n".join(lines))
+
+
 def _raise_override_error(exc: ValidationError) -> None:
     lines = ["CLI override produced an invalid config:"]
     for error in exc.errors():
