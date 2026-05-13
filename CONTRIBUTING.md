@@ -1,39 +1,56 @@
-# mockfeed — Claude Code context
+# Contributing to mockfeed
+
+This document describes the project's structure, conventions, and security policies. It serves both human contributors and AI assistants (Claude Code, Cursor, etc.) working on the codebase.
+
+---
 
 ## What this is
 
-A CLI tool that generates configurable synthetic test video feeds and pushes them to a destination
-(RTMP, SRT, UDP). Built for a software engineer integrating with cloud video services (AWS
-Elemental MediaLive, MediaConnect, IVS) who needs a realistic test input without writing FFmpeg
-commands by hand or standing up infrastructure.
+mockfeed is a CLI tool that generates configurable synthetic test video feeds and pushes them to network ingest endpoints (RTMP, SRT, UDP). It targets software engineers integrating with cloud video services such as AWS Elemental MediaLive, MediaConnect, and IVS, who need a working test feed without writing FFmpeg commands from scratch or standing up separate infrastructure.
 
-Pre-MVP. CLI only. No SaaS, no API, no auth, no payments. Built for the author's own use.
+## Getting started for contributors
+
+**Prerequisites:** Python 3.13+, FFmpeg 6.0+, and [uv](https://docs.astral.sh/uv/).
+
+```bash
+# Install FFmpeg
+brew install ffmpeg          # macOS
+sudo apt install ffmpeg      # Ubuntu / Debian
+
+# Clone and set up
+git clone https://github.com/IsrajurRahman/mockfeed.git
+cd mockfeed
+make install         # set up dev environment (venv + dependencies)
+uv tool install -e . # install mockfeed CLI globally (editable)
+mockfeed --help      # verify
+```
+
+**Running tests:**
+
+```bash
+make test                    # unit tests
+uv run pytest -m integration # integration tests (runs real FFmpeg, slower)
+```
+
+**Lint and format:**
+
+```bash
+make lint                    # ruff check + pyright strict
+make format                  # ruff format + autofix
+```
+
+Bug reports and pull requests are welcome via [GitHub Issues](https://github.com/IsrajurRahman/mockfeed/issues).
+
+---
 
 ## Core principle
 
-**The CLI must be more pleasant than writing FFmpeg by hand.** If a user could write the
-equivalent FFmpeg command in under 60 seconds, this tool isn't saving them time. The two ways
-it earns its keep:
+**The CLI must be more pleasant than writing FFmpeg by hand.** If a user could write the equivalent FFmpeg command in under 60 seconds, this tool isn't saving them time. The two ways it earns its keep:
 
-1. **Cloud service presets** — encoding the non-obvious requirements of MediaLive/MediaConnect/IVS
-   so the user doesn't have to dig through AWS docs.
-2. **Sensible defaults + readable config** — YAML files that are easier to edit and version-control
-   than shell history.
+1. **Cloud service presets** — encoding the non-obvious requirements of MediaLive/MediaConnect/IVS so the user doesn't have to dig through AWS docs.
+2. **Sensible defaults + readable config** — YAML files that are easier to edit and version-control than shell history.
 
-## Current state
-
-Steps 1–7 of the build sequence are complete:
-
-- Walking skeleton CLI (Typer, `mockfeed --help`, `mockfeed version`)
-- FeedConfig schema + validation (Pydantic v2, URL/protocol validators)
-- FFmpeg command builder (FeedConfig → `list[str]`)
-- Runner + progress parsing (subprocess, SIGTERM/SIGKILL, `-progress pipe:2`)
-- Push command + live terminal UI (Rich progress panel, Ctrl-C handling)
-- Interactive mode (questionary arrow-key menus, guided config build)
-- Config file loading, `validate` command, `--preset` flag, preset registry
-
-**Step 8 is dogfooding.** Use the tool for real client work. Add features only when actual
-need arises. Record every "I wish this did X" observation in `IDEAS.md`.
+---
 
 ## Tech stack
 
@@ -48,6 +65,8 @@ need arises. Record every "I wish this did X" observation in `IDEAS.md`.
 | Terminal output | `rich` — all output through `rich.console.Console`, no bare `print()` |
 | Package manager | uv |
 | Testing | pytest |
+
+---
 
 ## How to find things
 
@@ -68,45 +87,47 @@ need arises. Record every "I wish this did X" observation in `IDEAS.md`.
 | Integration tests (real FFmpeg) | `tests/integration/` |
 | Example configs | `examples/` |
 
+---
+
 ## Style and conventions
 
 - **Type hints everywhere.** `from __future__ import annotations` at every file top.
 - **Pyright strict mode** — no `Any` leakage, no ignored errors.
-- **Pydantic v2 syntax** — `model_config`, `Field`, `Annotated`, `@field_validator`,
-  `@model_validator`. No v1 patterns (`validator`, `root_validator`, `schema_extra`).
+- **Pydantic v2 syntax** — `model_config`, `Field`, `Annotated`, `@field_validator`, `@model_validator`. No v1 patterns (`validator`, `root_validator`, `schema_extra`).
 - **Format with `ruff format`, lint with `ruff check`.**
 - **No `shell=True`** in any subprocess call. All FFmpeg invocations are arg lists.
 - **No bare `except:`.** Always specify exception type.
 - **All terminal output via `rich.console.Console`.** No `print()` in non-test code.
 - **Logging via stdlib `logging`**, configured in the CLI entry point only.
-- Tests live in `tests/` mirroring source tree. Integration tests marked
-  `@pytest.mark.integration`.
+- Tests live in `tests/` mirroring source tree. Integration tests marked `@pytest.mark.integration`.
+
+---
 
 ## Security policy
 
-- **Destination URL scheme whitelist:** only `rtmp`, `rtmps`, `srt`, `udp`. Reject `http`,
-  `https`, `file`, `pipe`, `concat`, and anything else.
-- **Blocked addresses:** `0.0.0.0` (broadcast risk) and `169.254.0.0/16` link-local (always
-  misconfiguration for this tool).
-- **Allowed addresses:** loopback `127.0.0.0/8` and RFC1918 private ranges (`10.x`,
-  `172.16–31.x`, `192.168.x`) — local and LAN testing is a legitimate use case.
+- **Destination URL scheme whitelist:** only `rtmp`, `rtmps`, `srt`, `udp`. Reject `http`, `https`, `file`, `pipe`, `concat`, and anything else.
+- **Blocked addresses:** `0.0.0.0` (broadcast risk) and `169.254.0.0/16` link-local (always misconfiguration for this tool).
+- **Allowed addresses:** loopback `127.0.0.0/8` and RFC1918 private ranges (`10.x`, `172.16-31.x`, `192.168.x`) — local and LAN testing is a legitimate use case.
 - **Duration cap:** 86400 seconds (24 hours) by default.
 - **No `shell=True` ever.**
-- **Preset comments:** never invent specific deep-link URLs. Cite verified-real URLs or use a
-  documentation root. If a URL can't be verified, say so and link the root.
+- **Preset comments:** never invent specific deep-link documentation URLs. Cite verified-real URLs or use a documentation root. If a URL cannot be verified, say so and link the root.
 
-## Out of scope (not v1; revisit only if real usage demands it)
+---
 
-- More presets (Azure, GCP, Cloudflare Stream, Mux, IVS, WHIP) — add when needed for actual work
+## Not currently implemented
+
+- Additional presets (Azure Media Services, GCP Live Stream API, Cloudflare Stream, Mux, AWS IVS, WHIP)
 - File output (`--output ./test.ts`) for offline content generation
 - Multi-resolution / ABR ladder output
 - SCTE-35 marker insertion
 - CEA-608/708 closed captions
 - Burned-in overlays (timecode, custom text) — `OverlayConfig` model exists but is not wired up
 - Loudness normalization (-23 LUFS / -24 LKFS)
-- FastAPI / web server / database / auth / billing
-- Docker for the tool itself (FFmpeg is a system dependency)
-- PyPI packaging (use `uv tool install` from git for now)
+- Web server, database, or HTTP API
+- Docker packaging for the tool itself (FFmpeg is a system dependency)
+- PyPI distribution (install via `uv tool install` from git)
+
+---
 
 ## Glossary
 
@@ -126,3 +147,19 @@ need arises. Record every "I wish this did X" observation in `IDEAS.md`.
 | MediaLive | AWS Elemental MediaLive — cloud live video processing service. |
 | MediaConnect | AWS MediaConnect — managed live video transport service (contribution feeds). |
 | IVS | Amazon Interactive Video Service — managed low-latency live streaming. |
+
+---
+
+## Working with AI assistants
+
+This document is structured to serve as project context for AI coding assistants. When starting a session with Claude Code, Cursor, or a similar tool:
+
+```
+Read CONTRIBUTING.md, then [your task].
+```
+
+For work that requires internal project state (current status, recent decisions, dogfooding observations, what not to build next), also read `PROJECT_MEMORY.md` — it is gitignored and stays private:
+
+```
+Read PROJECT_MEMORY.md first, then CONTRIBUTING.md, then [your task].
+```
