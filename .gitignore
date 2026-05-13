@@ -216,3 +216,17 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Personal project memory — not for public consumption
+PROJECT_MEMORY.md
+
+# Local-only development files
+.private/
+*.local.md
+notes.md
+TODO.local.md
+
+# OS / editor cruft (in case not already covered)
+.DS_Store
+*.swp
+.vscode/settings.json
