@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlparse
 
 import yaml
@@ -21,20 +22,19 @@ def load_config_from_file(path: Path) -> FeedConfig:
     """
     try:
         text = path.read_text(encoding="utf-8")
-    except FileNotFoundError:
-        raise ConfigLoadError(f"Config file not found: {path}")
+    except FileNotFoundError as exc:
+        raise ConfigLoadError(f"Config file not found: {path}") from exc
     except OSError as exc:
-        raise ConfigLoadError(f"Cannot read {path}: {exc}")
+        raise ConfigLoadError(f"Cannot read {path}: {exc}") from exc
 
     try:
         data = yaml.safe_load(text)
     except yaml.YAMLError as exc:
-        raise ConfigLoadError(f"Invalid YAML in {path}:\n  {exc}")
+        raise ConfigLoadError(f"Invalid YAML in {path}:\n  {exc}") from exc
 
     if not isinstance(data, dict):
         raise ConfigLoadError(
-            f"{path} must contain a YAML mapping at the top level, "
-            f"got {type(data).__name__}"
+            f"{path} must contain a YAML mapping at the top level, got {type(data).__name__}"
         )
 
     try:
@@ -44,10 +44,10 @@ def load_config_from_file(path: Path) -> FeedConfig:
         for error in exc.errors():
             loc = " → ".join(str(x) for x in error["loc"])
             lines.append(f"  • {loc}: {error['msg']}")
-        raise ConfigLoadError("\n".join(lines))
+        raise ConfigLoadError("\n".join(lines)) from exc
 
 
-def merge_cli_overrides(config: FeedConfig, overrides: dict) -> FeedConfig:
+def merge_cli_overrides(config: FeedConfig, overrides: dict[str, Any]) -> FeedConfig:
     """Return a new :class:`FeedConfig` with *overrides* applied on top of *config*.
 
     *overrides* should contain only the keys the user explicitly provided.
@@ -64,19 +64,15 @@ def merge_cli_overrides(config: FeedConfig, overrides: dict) -> FeedConfig:
     if not overrides:
         return config
 
-    top: dict = {}
+    top: dict[str, Any] = {}
 
     # ---- video sub-model ---------------------------------------------------
     video_changes = {
-        k: overrides[k]
-        for k in ("resolution", "codec", "bitrate_kbps")
-        if k in overrides
+        k: overrides[k] for k in ("resolution", "codec", "bitrate_kbps") if k in overrides
     }
     if video_changes:
         try:
-            top["video"] = VideoConfig.model_validate(
-                config.video.model_dump() | video_changes
-            )
+            top["video"] = VideoConfig.model_validate(config.video.model_dump() | video_changes)
         except ValidationError as exc:
             _raise_override_error(exc)
 
@@ -102,7 +98,7 @@ def merge_cli_overrides(config: FeedConfig, overrides: dict) -> FeedConfig:
     return config.model_copy(update=top)
 
 
-def load_preset_config(preset_data: dict, destination: str) -> FeedConfig:
+def load_preset_config(preset_data: dict[str, Any], destination: str) -> FeedConfig:
     """Build a :class:`FeedConfig` from a preset dict, injecting *destination*.
 
     *preset_data* is the raw dict returned by
@@ -117,7 +113,8 @@ def load_preset_config(preset_data: dict, destination: str) -> FeedConfig:
 
     Raises :class:`ConfigLoadError` on any schema violation.
     """
-    data = {k: v for k, v in preset_data.items() if k not in ("name", "description")}
+    skip = {"name", "description"}
+    data: dict[str, Any] = {k: v for k, v in preset_data.items() if k not in skip}
     protocol = urlparse(destination).scheme
     data["output"] = {"protocol": protocol, "destination": destination}
 
@@ -128,7 +125,7 @@ def load_preset_config(preset_data: dict, destination: str) -> FeedConfig:
         for error in exc.errors():
             loc = " → ".join(str(x) for x in error["loc"])
             lines.append(f"  • {loc}: {error['msg']}")
-        raise ConfigLoadError("\n".join(lines))
+        raise ConfigLoadError("\n".join(lines)) from exc
 
 
 def _raise_override_error(exc: ValidationError) -> None:

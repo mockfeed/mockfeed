@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from typing import Any
 from urllib.parse import urlparse
 
 import questionary
@@ -22,7 +23,6 @@ _DEFAULT_BITRATE: dict[str, int] = {
     "1080p30": 5000,
     "1080p60": 8000,
 }
-
 
 
 def run_interactive_flow() -> FeedConfig | None:
@@ -58,23 +58,23 @@ def run_interactive_flow() -> FeedConfig | None:
 # Preset config flow
 # ---------------------------------------------------------------------------
 
+
 def _ask_preset_config() -> FeedConfig | None:
     presets = preset_registry.list_presets()
     if not presets:
         console.print("[yellow]No presets available.[/yellow]")
         return None
 
-    choices = [
-        questionary.Choice(f"{m.name}  —  {m.description}", value=m.name)
-        for m in presets
-    ]
+    choices = [questionary.Choice(f"{m.name}  —  {m.description}", value=m.name) for m in presets]
 
     name = questionary.select("Choose a preset:", choices=choices).ask()
     if name is None:
         return None
 
     preset_data = preset_registry.get_preset(name)
-    protocol: str = (preset_data.get("output") or {}).get("protocol", "rtmp")  # type: ignore[union-attr]
+    _output: Any = preset_data.get("output")
+    _proto: Any = _output.get("protocol", "rtmp") if _output else "rtmp"
+    protocol: str = _proto if isinstance(_proto, str) else "rtmp"
 
     console.print()
     destination = questionary.text(
@@ -110,6 +110,7 @@ def _ask_preset_config() -> FeedConfig | None:
 # ---------------------------------------------------------------------------
 # Custom config flow
 # ---------------------------------------------------------------------------
+
 
 def _ask_custom_config() -> FeedConfig | None:
     console.print()
@@ -299,6 +300,7 @@ def _ask_duration() -> int | None | object:
 # Validators  (module-level so tests can import and unit-test them directly)
 # ---------------------------------------------------------------------------
 
+
 def _bitrate_validator(value: str) -> bool | str:
     try:
         n = int(value)
@@ -348,4 +350,5 @@ def _dest_validator(protocol: str):
                 f"'{protocol}' — try {protocol}://..."
             )
         return True
+
     return validate

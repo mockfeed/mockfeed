@@ -4,7 +4,7 @@ import signal
 import subprocess
 import threading
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from mockfeed.config.feed_config import FeedConfig
 from mockfeed.ffmpeg.command_builder import build_command
@@ -123,6 +123,7 @@ class FeedRunner:
 # ------------------------------------------------------------------
 # Internal helpers
 # ------------------------------------------------------------------
+
 
 def _terminate_process(process: subprocess.Popen[bytes]) -> None:
     try:

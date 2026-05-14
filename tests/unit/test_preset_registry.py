@@ -6,10 +6,10 @@ from mockfeed.config.feed_config import FeedConfig
 from mockfeed.config.loaders import ConfigLoadError, load_preset_config
 from mockfeed.presets.registry import PresetMetadata, preset_registry
 
-
 # ---------------------------------------------------------------------------
 # list_presets
 # ---------------------------------------------------------------------------
+
 
 class TestListPresets:
     def test_returns_list(self) -> None:
@@ -47,6 +47,7 @@ class TestListPresets:
 # ---------------------------------------------------------------------------
 # get_preset
 # ---------------------------------------------------------------------------
+
 
 class TestGetPreset:
     def test_returns_dict(self) -> None:
@@ -131,6 +132,7 @@ class TestGetPreset:
 # get_preset_raw
 # ---------------------------------------------------------------------------
 
+
 class TestGetPresetRaw:
     def test_returns_string(self) -> None:
         raw = preset_registry.get_preset_raw("aws-medialive-rtmp")
@@ -158,6 +160,7 @@ class TestGetPresetRaw:
 # ---------------------------------------------------------------------------
 # load_preset_config
 # ---------------------------------------------------------------------------
+
 
 class TestLoadPresetConfig:
     def test_loads_medialive_with_rtmp_destination(self) -> None:

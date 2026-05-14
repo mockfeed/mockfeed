@@ -2,8 +2,12 @@ from __future__ import annotations
 
 import pytest
 
-from mockfeed.ffmpeg.progress_parser import ProgressEvent, ProgressParser, _parse_bitrate, _parse_speed
-
+from mockfeed.ffmpeg.progress_parser import (
+    ProgressEvent,
+    ProgressParser,
+    _parse_bitrate,
+    _parse_speed,
+)
 
 # ---------------------------------------------------------------------------
 # Synthetic FFmpeg progress block (copy of real -progress pipe:2 output)
@@ -62,6 +66,7 @@ def _feed_block(parser: ProgressParser, block: list[str]) -> ProgressEvent | Non
 # ProgressParser — basic event emission
 # ---------------------------------------------------------------------------
 
+
 class TestProgressParserBasic:
     def test_no_event_before_progress_line(self) -> None:
         p = ProgressParser()
@@ -101,6 +106,7 @@ class TestProgressParserBasic:
 # ---------------------------------------------------------------------------
 # ProgressParser — field values
 # ---------------------------------------------------------------------------
+
 
 class TestProgressParserFields:
     def test_fps_parsed(self) -> None:
@@ -162,6 +168,7 @@ class TestProgressParserFields:
 # ProgressParser — multiple consecutive blocks
 # ---------------------------------------------------------------------------
 
+
 class TestProgressParserMultipleBlocks:
     def test_two_blocks_independent(self) -> None:
         p = ProgressParser()
@@ -199,6 +206,7 @@ class TestProgressParserMultipleBlocks:
 # ProgressParser — empty / degenerate blocks
 # ---------------------------------------------------------------------------
 
+
 class TestProgressParserEdgeCases:
     def test_empty_block_returns_event_with_none_fields(self) -> None:
         p = ProgressParser()
@@ -231,15 +239,19 @@ class TestProgressParserEdgeCases:
 # Helper function unit tests
 # ---------------------------------------------------------------------------
 
+
 class TestParseHelpers:
-    @pytest.mark.parametrize("raw,expected", [
-        ("5002.8kbits/s", 5002.8),
-        ("128.0kbits/s",  128.0),
-        ("0.0kbits/s",    0.0),
-        ("N/A",           None),
-        (None,            None),
-        ("",              None),
-    ])
+    @pytest.mark.parametrize(
+        "raw,expected",
+        [
+            ("5002.8kbits/s", 5002.8),
+            ("128.0kbits/s", 128.0),
+            ("0.0kbits/s", 0.0),
+            ("N/A", None),
+            (None, None),
+            ("", None),
+        ],
+    )
     def test_parse_bitrate(self, raw: str | None, expected: float | None) -> None:
         result = _parse_bitrate(raw)
         if expected is None:
@@ -247,14 +259,17 @@ class TestParseHelpers:
         else:
             assert result == pytest.approx(expected)
 
-    @pytest.mark.parametrize("raw,expected", [
-        ("1.02x", 1.02),
-        ("0.50x", 0.50),
-        ("10.0x", 10.0),
-        ("N/A",   None),
-        (None,    None),
-        ("",      None),
-    ])
+    @pytest.mark.parametrize(
+        "raw,expected",
+        [
+            ("1.02x", 1.02),
+            ("0.50x", 0.50),
+            ("10.0x", 10.0),
+            ("N/A", None),
+            (None, None),
+            ("", None),
+        ],
+    )
     def test_parse_speed(self, raw: str | None, expected: float | None) -> None:
         result = _parse_speed(raw)
         if expected is None:

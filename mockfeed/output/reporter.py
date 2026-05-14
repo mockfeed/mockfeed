@@ -56,7 +56,10 @@ def render_config(config: FeedConfig) -> Panel:
     for i, track in enumerate(config.audio):
         label = "Audio" if len(config.audio) == 1 else f"Audio track {i + 1}"
         ch = _CHANNEL_LABELS.get(track.channels, str(track.channels))
-        grid.add_row(label, f"{track.codec.upper()}, {ch}, lang={track.language}, {track.bitrate_kbps} kbps")
+        audio_info = (
+            f"{track.codec.upper()}, {ch}, lang={track.language}, {track.bitrate_kbps} kbps"
+        )
+        grid.add_row(label, audio_info)
 
     grid.add_row("Protocol", config.output.protocol.upper())
     grid.add_row("Destination", config.output.destination)
@@ -92,6 +95,7 @@ def render_summary(result_event: ProgressEvent | None, elapsed: float) -> Panel:
 # ---------------------------------------------------------------------------
 # Internal helpers
 # ---------------------------------------------------------------------------
+
 
 def _fmt_dur(seconds: float) -> str:
     s = int(seconds)

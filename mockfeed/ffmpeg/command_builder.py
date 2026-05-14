@@ -4,9 +4,9 @@ from mockfeed.config.feed_config import AudioTrack, FeedConfig, OutputConfig, Vi
 
 # (width, height, fps)
 _RESOLUTION_SPECS: dict[str, tuple[int, int, int]] = {
-    "480p30":  (854,  480, 30),
-    "720p30":  (1280, 720, 30),
-    "720p60":  (1280, 720, 60),
+    "480p30": (854, 480, 30),
+    "720p30": (1280, 720, 30),
+    "720p60": (1280, 720, 60),
     "1080p30": (1920, 1080, 30),
     "1080p60": (1920, 1080, 60),
 }
@@ -81,45 +81,56 @@ def _video_encoder_args(video: VideoConfig) -> list[str]:
     bufsize_kbps = video.bitrate_kbps * 2
     codec = _VIDEO_CODEC[video.codec]
 
-    common = [
-        "-c:v", codec,
-        "-preset", video.preset,
-        "-b:v", f"{video.bitrate_kbps}k",
-        "-maxrate", f"{video.bitrate_kbps}k",
-        "-bufsize", f"{bufsize_kbps}k",
-        "-g", str(gop),
-        "-keyint_min", str(gop),
-    ]
-
     if video.codec == "h264":
         # -profile:v main keeps compatibility with MediaLive/IVS decode requirements.
         # -sc_threshold 0 disables scene-cut keyframes so GOP boundaries stay aligned
         # for ABR repackaging.
         return [
-            "-c:v", codec,
-            "-preset", video.preset,
-            "-profile:v", "main",
-            "-b:v", f"{video.bitrate_kbps}k",
-            "-maxrate", f"{video.bitrate_kbps}k",
-            "-bufsize", f"{bufsize_kbps}k",
-            "-g", str(gop),
-            "-keyint_min", str(gop),
-            "-sc_threshold", "0",
-            "-bf", str(video.bframes),
-            "-pix_fmt", video.pix_fmt,
+            "-c:v",
+            codec,
+            "-preset",
+            video.preset,
+            "-profile:v",
+            "main",
+            "-b:v",
+            f"{video.bitrate_kbps}k",
+            "-maxrate",
+            f"{video.bitrate_kbps}k",
+            "-bufsize",
+            f"{bufsize_kbps}k",
+            "-g",
+            str(gop),
+            "-keyint_min",
+            str(gop),
+            "-sc_threshold",
+            "0",
+            "-bf",
+            str(video.bframes),
+            "-pix_fmt",
+            video.pix_fmt,
         ]
     else:  # hevc / libx265
         return [
-            "-c:v", codec,
-            "-preset", video.preset,
-            "-b:v", f"{video.bitrate_kbps}k",
-            "-maxrate", f"{video.bitrate_kbps}k",
-            "-bufsize", f"{bufsize_kbps}k",
-            "-g", str(gop),
-            "-keyint_min", str(gop),
-            "-x265-params", "scenecut=0",
-            "-bf", str(video.bframes),
-            "-pix_fmt", video.pix_fmt,
+            "-c:v",
+            codec,
+            "-preset",
+            video.preset,
+            "-b:v",
+            f"{video.bitrate_kbps}k",
+            "-maxrate",
+            f"{video.bitrate_kbps}k",
+            "-bufsize",
+            f"{bufsize_kbps}k",
+            "-g",
+            str(gop),
+            "-keyint_min",
+            str(gop),
+            "-x265-params",
+            "scenecut=0",
+            "-bf",
+            str(video.bframes),
+            "-pix_fmt",
+            video.pix_fmt,
         ]
 
 
@@ -133,10 +144,14 @@ def _audio_encoder_args(tracks: list[AudioTrack]) -> list[str]:
         if track.profile is not None:
             args += [f"-profile:a:{i}", track.profile]
         args += [
-            f"-b:a:{i}", f"{track.bitrate_kbps}k",
-            f"-ac:a:{i}", str(track.channels),
-            f"-ar:a:{i}", str(track.sample_rate),
-            f"-metadata:s:a:{i}", f"language={track.language}",
+            f"-b:a:{i}",
+            f"{track.bitrate_kbps}k",
+            f"-ac:a:{i}",
+            str(track.channels),
+            f"-ar:a:{i}",
+            str(track.sample_rate),
+            f"-metadata:s:a:{i}",
+            f"language={track.language}",
         ]
     return args
 

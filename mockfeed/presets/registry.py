@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from importlib.resources import files
+from typing import Any, cast
 
 import yaml
 
@@ -21,7 +22,7 @@ class PresetRegistry:
     """
 
     def __init__(self) -> None:
-        self._data: dict[str, dict] = {}
+        self._data: dict[str, dict[str, Any]] = {}
         self._raw: dict[str, str] = {}
         self._metadata: list[PresetMetadata] = []
         self._loaded = False
@@ -34,10 +35,11 @@ class PresetRegistry:
             if not resource.name.endswith(".yaml"):
                 continue
             text = resource.read_text(encoding="utf-8")
-            data = yaml.safe_load(text)
-            if not isinstance(data, dict):
+            raw = yaml.safe_load(text)
+            if not isinstance(raw, dict):
                 continue
-            name: str = data.get("name") or resource.name.removesuffix(".yaml")
+            data = cast(dict[str, Any], raw)
+            name: str = str(data.get("name") or resource.name.removesuffix(".yaml"))
             raw_desc = str(data.get("description", ""))
             short_desc = raw_desc.strip().split("\n")[0]
             self._data[name] = data
@@ -50,7 +52,7 @@ class PresetRegistry:
         self._load()
         return list(self._metadata)
 
-    def get_preset(self, name: str) -> dict:
+    def get_preset(self, name: str) -> dict[str, Any]:
         """Return the raw parsed dict for *name*.
 
         Raises :class:`KeyError` with a helpful message if *name* is not found.

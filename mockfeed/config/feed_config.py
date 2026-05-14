@@ -5,10 +5,10 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from mockfeed.config.validators import ALLOWED_SCHEMES, validate_destination_url
+from mockfeed.config.validators import validate_destination_url
 
 # Maps protocol → required container format.
-_PROTOCOL_CONTAINER: dict[str, str] = {
+_PROTOCOL_CONTAINER: dict[str, Literal["flv", "mpegts"]] = {
     "rtmp": "flv",
     "rtmps": "flv",
     "srt": "mpegts",
@@ -69,8 +69,7 @@ class OutputConfig(BaseModel):
         scheme = urlparse(self.destination).scheme
         if scheme != self.protocol:
             raise ValueError(
-                f"Destination URL scheme '{scheme}' does not match "
-                f"protocol '{self.protocol}'."
+                f"Destination URL scheme '{scheme}' does not match protocol '{self.protocol}'."
             )
 
         # 3. Auto-derive container from protocol, or validate explicit value.

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import time
 from pathlib import Path
-from typing import Annotated, Optional
+from typing import Annotated, Any
 from urllib.parse import urlparse
 
 import typer
@@ -82,7 +82,7 @@ def presets_show(
         raw = preset_registry.get_preset_raw(name)
     except KeyError as exc:
         console.print(f"[bold red]Error:[/bold red] {exc}")
-        raise typer.Exit(1)
+        raise typer.Exit(1) from None
 
     console.print()
     console.print(Syntax(raw, "yaml", theme="monokai", line_numbers=False))
@@ -97,44 +97,48 @@ def version() -> None:
 @app.command()
 def push(
     config_file: Annotated[
-        Optional[Path],
+        Path | None,
         typer.Option("--config", "-c", help="Load base config from a YAML file."),
     ] = None,
     preset: Annotated[
-        Optional[str],
+        str | None,
         typer.Option(
-            "--preset", "-p",
+            "--preset",
+            "-p",
             help="Load base config from a named preset (e.g. aws-medialive-rtmp). "
-                 "Run 'mockfeed presets list' to see all presets.",
+            "Run 'mockfeed presets list' to see all presets.",
         ),
     ] = None,
     destination: Annotated[
-        Optional[str],
+        str | None,
         typer.Option(
-            "--destination", "-d",
+            "--destination",
+            "-d",
             help="Push destination URL (rtmp://, rtmps://, srt://, udp://). "
-                 "Required when --config/--preset is not provided.",
+            "Required when --config/--preset is not provided.",
         ),
     ] = None,
     resolution: Annotated[
-        Optional[str],
-        typer.Option(help="Output resolution (480p30, 720p30, 720p60, 1080p30, 1080p60). "
-                         "Overrides --config/--preset when both are given."),
+        str | None,
+        typer.Option(
+            help="Output resolution (480p30, 720p30, 720p60, 1080p30, 1080p60). "
+            "Overrides --config/--preset when both are given."
+        ),
     ] = None,
     codec: Annotated[
-        Optional[str],
+        str | None,
         typer.Option(help="Video codec: h264 or hevc. Overrides --config/--preset."),
     ] = None,
     bitrate: Annotated[
-        Optional[int],
+        int | None,
         typer.Option(help="Video bitrate in kbps (500–20000). Overrides --config/--preset."),
     ] = None,
     audio_tracks: Annotated[
-        Optional[int],
+        int | None,
         typer.Option(help="Number of audio tracks (1–8). Overrides --config/--preset."),
     ] = None,
     duration: Annotated[
-        Optional[int],
+        int | None,
         typer.Option(help="Feed duration in seconds (10–86400). Overrides --config/--preset."),
     ] = None,
 ) -> None:
@@ -203,7 +207,7 @@ def validate(
     except ConfigLoadError as exc:
         console.print(f"[bold red]Invalid config:[/bold red] {path}\n")
         console.print(str(exc))
-        raise typer.Exit(1)
+        raise typer.Exit(1) from None
 
     console.print(f"[bold green]Config is valid[/bold green]  —  {path}\n")
     console.print(render_config(config))
@@ -212,6 +216,7 @@ def validate(
 # ---------------------------------------------------------------------------
 # Shared feed runner (used by both push and interactive mode)
 # ---------------------------------------------------------------------------
+
 
 def _run_feed(config: FeedConfig) -> None:
     destination = config.output.destination
@@ -230,18 +235,14 @@ def _run_feed(config: FeedConfig) -> None:
             except (FileNotFoundError, OSError) as exc:
                 console.print(f"\n[bold red]Error:[/bold red] {exc}")
                 console.print(
-                    "  Is [bold]ffmpeg[/bold] installed? "
-                    "Run [bold]ffmpeg -version[/bold] to check."
+                    "  Is [bold]ffmpeg[/bold] installed? Run [bold]ffmpeg -version[/bold] to check."
                 )
                 raise typer.Exit(1) from exc
     except KeyboardInterrupt:
         console.print("\n[yellow]Force-stopped.[/yellow]")
-        raise typer.Exit(1)
+        raise typer.Exit(1) from None
 
     elapsed = time.monotonic() - start
-
-    if result is None:
-        raise typer.Exit(1)
 
     if result.was_interrupted:
         console.print("[yellow]Feed stopped by user.[/yellow]")
@@ -250,9 +251,7 @@ def _run_feed(config: FeedConfig) -> None:
         console.print("[bold green]Feed completed successfully.[/bold green]")
         console.print(render_summary(result.last_progress, elapsed))
     else:
-        console.print(
-            f"[bold red]Feed failed[/bold red] (FFmpeg exit code {result.exit_code})."
-        )
+        console.print(f"[bold red]Feed failed[/bold red] (FFmpeg exit code {result.exit_code}).")
         if result.stderr_tail:
             console.print("\n[bold red]Last FFmpeg output:[/bold red]")
             for line in result.stderr_tail[-20:]:
@@ -263,6 +262,7 @@ def _run_feed(config: FeedConfig) -> None:
 # ---------------------------------------------------------------------------
 # Config builders
 # ---------------------------------------------------------------------------
+
 
 def _load_preset_and_merge(
     *,
@@ -278,15 +278,15 @@ def _load_preset_and_merge(
         preset_data = preset_registry.get_preset(preset_name)
     except KeyError as exc:
         console.print(f"[bold red]Preset error:[/bold red] {exc}")
-        raise typer.Exit(1)
+        raise typer.Exit(1) from None
 
     try:
         config = load_preset_config(preset_data, destination)
     except ConfigLoadError as exc:
         console.print(f"[bold red]Config error:[/bold red]\n{exc}")
-        raise typer.Exit(1)
+        raise typer.Exit(1) from None
 
-    overrides: dict = {}
+    overrides: dict[str, Any] = {}
     if resolution is not None:
         overrides["resolution"] = resolution
     if codec is not None:
@@ -305,7 +305,7 @@ def _load_preset_and_merge(
         return merge_cli_overrides(config, overrides)
     except ConfigLoadError as exc:
         console.print(f"[bold red]Config error:[/bold red]\n{exc}")
-        raise typer.Exit(1)
+        raise typer.Exit(1) from None
 
 
 def _load_and_merge(
@@ -324,7 +324,7 @@ def _load_and_merge(
         console.print(f"[bold red]Config error:[/bold red]\n{exc}")
         raise typer.Exit(1) from exc
 
-    overrides: dict = {}
+    overrides: dict[str, Any] = {}
     if destination is not None:
         overrides["destination"] = destination
     if resolution is not None:

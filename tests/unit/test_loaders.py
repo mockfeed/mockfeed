@@ -7,7 +7,6 @@ import pytest
 from mockfeed.config.feed_config import AudioTrack, FeedConfig, OutputConfig, VideoConfig
 from mockfeed.config.loaders import ConfigLoadError, load_config_from_file, merge_cli_overrides
 
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -76,6 +75,7 @@ def base_config() -> FeedConfig:
 # load_config_from_file — valid inputs
 # ---------------------------------------------------------------------------
 
+
 class TestLoadConfigFromFileValid:
     def test_returns_feed_config(self, udp_config_file: Path) -> None:
         config = load_config_from_file(udp_config_file)
@@ -121,6 +121,7 @@ class TestLoadConfigFromFileValid:
 # ---------------------------------------------------------------------------
 # load_config_from_file — error cases
 # ---------------------------------------------------------------------------
+
 
 class TestLoadConfigFromFileErrors:
     def test_missing_file(self, tmp_path: Path) -> None:
@@ -181,6 +182,7 @@ class TestLoadConfigFromFileErrors:
 # ---------------------------------------------------------------------------
 # merge_cli_overrides
 # ---------------------------------------------------------------------------
+
 
 class TestMergeCliOverridesNoOp:
     def test_empty_dict_returns_equivalent_config(self, base_config: FeedConfig) -> None:
@@ -254,9 +256,7 @@ class TestMergeCliOverridesDestination:
         assert result.output.container == "flv"
 
     def test_other_fields_unchanged_on_destination_override(self, base_config: FeedConfig) -> None:
-        result = merge_cli_overrides(
-            base_config, {"destination": "udp://10.0.0.1:5000"}
-        )
+        result = merge_cli_overrides(base_config, {"destination": "udp://10.0.0.1:5000"})
         assert result.video.resolution == base_config.video.resolution
         assert result.video.bitrate_kbps == base_config.video.bitrate_kbps
 

@@ -6,15 +6,12 @@ from pydantic import ValidationError
 from mockfeed.config.feed_config import (
     AudioTrack,
     FeedConfig,
-    OutputConfig,
-    OverlayConfig,
-    VideoConfig,
 )
-
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def make_video(**kwargs: object) -> dict[str, object]:
     base: dict[str, object] = {
@@ -48,6 +45,7 @@ def make_feed(**kwargs: object) -> dict[str, object]:
 # Valid configs
 # ---------------------------------------------------------------------------
 
+
 class TestValidConfigs:
     def test_minimal_valid_config(self) -> None:
         cfg = FeedConfig.model_validate(make_feed())
@@ -62,7 +60,9 @@ class TestValidConfigs:
 
     def test_container_auto_derived_srt(self) -> None:
         cfg = FeedConfig.model_validate(
-            make_feed(output=make_output(protocol="srt", destination="srt://ingest.example.com:9000"))
+            make_feed(
+                output=make_output(protocol="srt", destination="srt://ingest.example.com:9000")
+            )
         )
         assert cfg.output.container == "mpegts"
 
@@ -73,9 +73,7 @@ class TestValidConfigs:
         assert cfg.output.container == "mpegts"
 
     def test_container_explicit_valid(self) -> None:
-        cfg = FeedConfig.model_validate(
-            make_feed(output=make_output(container="flv"))
-        )
+        cfg = FeedConfig.model_validate(make_feed(output=make_output(container="flv")))
         assert cfg.output.container == "flv"
 
     def test_all_video_resolutions(self) -> None:
@@ -145,7 +143,11 @@ class TestValidConfigs:
 
     def test_rtmps_protocol(self) -> None:
         cfg = FeedConfig.model_validate(
-            make_feed(output=make_output(protocol="rtmps", destination="rtmps://ingest.example.com/live/key"))
+            make_feed(
+                output=make_output(
+                    protocol="rtmps", destination="rtmps://ingest.example.com/live/key"
+                )
+            )
         )
         assert cfg.output.protocol == "rtmps"
         assert cfg.output.container == "flv"
@@ -185,6 +187,7 @@ class TestValidConfigs:
 # Invalid: video
 # ---------------------------------------------------------------------------
 
+
 class TestInvalidVideo:
     def test_invalid_resolution(self) -> None:
         with pytest.raises(ValidationError):
@@ -214,6 +217,7 @@ class TestInvalidVideo:
 # ---------------------------------------------------------------------------
 # Invalid: audio
 # ---------------------------------------------------------------------------
+
 
 class TestInvalidAudio:
     def test_zero_audio_tracks(self) -> None:
@@ -250,6 +254,7 @@ class TestInvalidAudio:
 # Invalid: destination URL / protocol
 # ---------------------------------------------------------------------------
 
+
 class TestInvalidDestination:
     def test_http_scheme_rejected(self) -> None:
         with pytest.raises(ValidationError):
@@ -265,9 +270,7 @@ class TestInvalidDestination:
 
     def test_pipe_scheme_rejected(self) -> None:
         with pytest.raises(ValidationError):
-            FeedConfig.model_validate(
-                make_feed(output=make_output(destination="pipe:1"))
-            )
+            FeedConfig.model_validate(make_feed(output=make_output(destination="pipe:1")))
 
     def test_loopback_address_allowed(self) -> None:
         # 127.x is a valid push destination for local testing (e.g. ffplay).
@@ -297,32 +300,35 @@ class TestInvalidDestination:
     def test_scheme_protocol_mismatch(self) -> None:
         with pytest.raises(ValidationError):
             FeedConfig.model_validate(
-                make_feed(output={
-                    "protocol": "rtmp",
-                    "destination": "srt://ingest.example.com:9000",
-                })
+                make_feed(
+                    output={
+                        "protocol": "rtmp",
+                        "destination": "srt://ingest.example.com:9000",
+                    }
+                )
             )
 
     def test_container_protocol_mismatch_mpegts_with_rtmp(self) -> None:
         with pytest.raises(ValidationError):
-            FeedConfig.model_validate(
-                make_feed(output=make_output(container="mpegts"))
-            )
+            FeedConfig.model_validate(make_feed(output=make_output(container="mpegts")))
 
     def test_container_protocol_mismatch_flv_with_srt(self) -> None:
         with pytest.raises(ValidationError):
             FeedConfig.model_validate(
-                make_feed(output={
-                    "protocol": "srt",
-                    "destination": "srt://ingest.example.com:9000",
-                    "container": "flv",
-                })
+                make_feed(
+                    output={
+                        "protocol": "srt",
+                        "destination": "srt://ingest.example.com:9000",
+                        "container": "flv",
+                    }
+                )
             )
 
 
 # ---------------------------------------------------------------------------
 # Invalid: duration
 # ---------------------------------------------------------------------------
+
 
 class TestInvalidDuration:
     def test_duration_too_short(self) -> None:

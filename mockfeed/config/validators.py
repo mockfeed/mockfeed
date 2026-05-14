@@ -10,7 +10,7 @@ ALLOWED_SCHEMES = frozenset({"rtmp", "rtmps", "srt", "udp"})
 # Only block addresses that are never a valid unicast destination:
 #   169.254.0.0/16 — link-local (always a misconfiguration for a push dest)
 #   0.0.0.0/32    — unspecified / any-interface (not a real destination)
-_BLOCKED_NETWORKS: list[ipaddress.IPv4Network] = [
+_BLOCKED_NETWORKS: list[ipaddress.IPv4Network | ipaddress.IPv6Network] = [
     ipaddress.ip_network("169.254.0.0/16"),
     ipaddress.ip_network("0.0.0.0/32"),
 ]
@@ -42,8 +42,6 @@ def validate_destination_url(url: str) -> str:
 
     for network in _BLOCKED_NETWORKS:
         if addr in network:
-            raise ValueError(
-                f"Destination address '{hostname}' is in a blocked range ({network})."
-            )
+            raise ValueError(f"Destination address '{hostname}' is in a blocked range ({network}).")
 
     return url

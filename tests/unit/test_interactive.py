@@ -13,10 +13,10 @@ from mockfeed.interactive import (
     run_interactive_flow,
 )
 
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _q(value):
     """Return a mock questionary Question whose .ask() returns value."""
@@ -37,6 +37,7 @@ def _patch_prompts(*, selects, texts, confirms=None):
 # ---------------------------------------------------------------------------
 # Happy path: custom feed, 1 audio track
 # ---------------------------------------------------------------------------
+
 
 class TestCustomFlowOnAudioTrack:
     # Call order for select:  mode, resolution, codec, audio-codec, channels, protocol, duration
@@ -90,8 +91,9 @@ class TestCustomFlowOnAudioTrack:
 # Happy path: two audio tracks
 # ---------------------------------------------------------------------------
 
+
 class TestCustomFlowTwoAudioTracks:
-    # selects: mode, res, codec, track1-codec, track1-ch, track2-codec, track2-ch, protocol, duration
+    # selects: mode, res, codec, t1-codec, t1-ch, t2-codec, t2-ch, protocol, duration
     _SELECTS = ["custom", "1080p30", "h264", "aac", 2, "ac3", 6, "udp", 1800]
     # texts: bitrate, track-count, track1-lang, track2-lang, destination
     _TEXTS = ["5000", "2", "eng", "spa", "udp://127.0.0.1:5000"]
@@ -125,6 +127,7 @@ class TestCustomFlowTwoAudioTracks:
 # "Until stopped" duration → duration_seconds is None
 # ---------------------------------------------------------------------------
 
+
 class TestUntilStoppedDuration:
     _SELECTS = ["custom", "720p30", "h264", "aac", 2, "udp", "until_stopped"]
     _TEXTS = ["2500", "1", "und", "udp://127.0.0.1:5000"]
@@ -141,6 +144,7 @@ class TestUntilStoppedDuration:
 # ---------------------------------------------------------------------------
 # Cancellation paths
 # ---------------------------------------------------------------------------
+
 
 class TestCancellation:
     def test_cancel_at_mode_returns_none(self):
@@ -184,6 +188,7 @@ class TestCancellation:
 # ---------------------------------------------------------------------------
 # Validator unit tests
 # ---------------------------------------------------------------------------
+
 
 class TestBitrateValidator:
     @pytest.mark.parametrize("value", ["500", "2500", "20000"])

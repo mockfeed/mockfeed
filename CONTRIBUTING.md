@@ -158,8 +158,3 @@ This document is structured to serve as project context for AI coding assistants
 Read CONTRIBUTING.md, then [your task].
 ```
 
-For work that requires internal project state (current status, recent decisions, dogfooding observations, what not to build next), also read `PROJECT_MEMORY.md` — it is gitignored and stays private:
-
-```
-Read PROJECT_MEMORY.md first, then CONTRIBUTING.md, then [your task].
-```

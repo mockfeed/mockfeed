@@ -13,10 +13,10 @@ from mockfeed.ffmpeg.command_builder import (
     build_command,
 )
 
-
 # ---------------------------------------------------------------------------
 # Config factories
 # ---------------------------------------------------------------------------
+
 
 def _video(
     resolution: str = "1080p30",
@@ -97,28 +97,65 @@ _PREFIX = ["ffmpeg", "-hide_banner", "-nostats", "-progress", "pipe:2"]
 # Test 1: Minimal H.264 RTMP feed
 # ---------------------------------------------------------------------------
 
+
 class TestMinimalH264Rtmp:
     def test_full_command(self) -> None:
         cmd = build_command(_feed())
         expected = [
             *_PREFIX,
             # video input
-            "-re", "-f", "lavfi", "-i", "smptebars=size=1920x1080:rate=30",
+            "-re",
+            "-f",
+            "lavfi",
+            "-i",
+            "smptebars=size=1920x1080:rate=30",
             # audio input
-            "-f", "lavfi", "-i", "sine=frequency=1000:sample_rate=48000",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=1000:sample_rate=48000",
             # maps
-            "-map", "0:v:0",
-            "-map", "1:a:0",
+            "-map",
+            "0:v:0",
+            "-map",
+            "1:a:0",
             # video encoder
-            "-c:v", "libx264", "-preset", "veryfast", "-profile:v", "main",
-            "-b:v", "5000k", "-maxrate", "5000k", "-bufsize", "10000k",
-            "-g", "60", "-keyint_min", "60", "-sc_threshold", "0",
-            "-bf", "2", "-pix_fmt", "yuv420p",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "veryfast",
+            "-profile:v",
+            "main",
+            "-b:v",
+            "5000k",
+            "-maxrate",
+            "5000k",
+            "-bufsize",
+            "10000k",
+            "-g",
+            "60",
+            "-keyint_min",
+            "60",
+            "-sc_threshold",
+            "0",
+            "-bf",
+            "2",
+            "-pix_fmt",
+            "yuv420p",
             # audio encoder (track 0, language=und)
-            "-c:a:0", "aac", "-b:a:0", "128k", "-ac:a:0", "2", "-ar:a:0", "48000",
-            "-metadata:s:a:0", "language=und",
+            "-c:a:0",
+            "aac",
+            "-b:a:0",
+            "128k",
+            "-ac:a:0",
+            "2",
+            "-ar:a:0",
+            "48000",
+            "-metadata:s:a:0",
+            "language=und",
             # output — no -t
-            "-f", "flv",
+            "-f",
+            "flv",
             "rtmp://ingest.example.com/live/key",
         ]
         assert cmd == expected
@@ -142,6 +179,7 @@ class TestMinimalH264Rtmp:
 # Test 2: 1080p H.264 with 2 audio tracks (eng + spa)
 # ---------------------------------------------------------------------------
 
+
 class TestTwoAudioTracks:
     def _cfg(self) -> FeedConfig:
         return _feed(audio=[_audio(language="eng"), _audio(language="spa")])
@@ -150,21 +188,69 @@ class TestTwoAudioTracks:
         cmd = build_command(self._cfg())
         expected = [
             *_PREFIX,
-            "-re", "-f", "lavfi", "-i", "smptebars=size=1920x1080:rate=30",
-            "-f", "lavfi", "-i", "sine=frequency=1000:sample_rate=48000",
-            "-f", "lavfi", "-i", "sine=frequency=1000:sample_rate=48000",
-            "-map", "0:v:0",
-            "-map", "1:a:0",
-            "-map", "2:a:0",
-            "-c:v", "libx264", "-preset", "veryfast", "-profile:v", "main",
-            "-b:v", "5000k", "-maxrate", "5000k", "-bufsize", "10000k",
-            "-g", "60", "-keyint_min", "60", "-sc_threshold", "0",
-            "-bf", "2", "-pix_fmt", "yuv420p",
-            "-c:a:0", "aac", "-b:a:0", "128k", "-ac:a:0", "2", "-ar:a:0", "48000",
-            "-metadata:s:a:0", "language=eng",
-            "-c:a:1", "aac", "-b:a:1", "128k", "-ac:a:1", "2", "-ar:a:1", "48000",
-            "-metadata:s:a:1", "language=spa",
-            "-f", "flv",
+            "-re",
+            "-f",
+            "lavfi",
+            "-i",
+            "smptebars=size=1920x1080:rate=30",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=1000:sample_rate=48000",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=1000:sample_rate=48000",
+            "-map",
+            "0:v:0",
+            "-map",
+            "1:a:0",
+            "-map",
+            "2:a:0",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "veryfast",
+            "-profile:v",
+            "main",
+            "-b:v",
+            "5000k",
+            "-maxrate",
+            "5000k",
+            "-bufsize",
+            "10000k",
+            "-g",
+            "60",
+            "-keyint_min",
+            "60",
+            "-sc_threshold",
+            "0",
+            "-bf",
+            "2",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a:0",
+            "aac",
+            "-b:a:0",
+            "128k",
+            "-ac:a:0",
+            "2",
+            "-ar:a:0",
+            "48000",
+            "-metadata:s:a:0",
+            "language=eng",
+            "-c:a:1",
+            "aac",
+            "-b:a:1",
+            "128k",
+            "-ac:a:1",
+            "2",
+            "-ar:a:1",
+            "48000",
+            "-metadata:s:a:1",
+            "language=spa",
+            "-f",
+            "flv",
             "rtmp://ingest.example.com/live/key",
         ]
         assert cmd == expected
@@ -184,6 +270,7 @@ class TestTwoAudioTracks:
 # Test 3: HEVC over MPEGTS / UDP
 # ---------------------------------------------------------------------------
 
+
 class TestHevcUdp:
     def _cfg(self) -> FeedConfig:
         return _feed(
@@ -195,19 +282,52 @@ class TestHevcUdp:
         cmd = build_command(self._cfg())
         expected = [
             *_PREFIX,
-            "-re", "-f", "lavfi", "-i", "smptebars=size=1920x1080:rate=30",
-            "-f", "lavfi", "-i", "sine=frequency=1000:sample_rate=48000",
-            "-map", "0:v:0",
-            "-map", "1:a:0",
+            "-re",
+            "-f",
+            "lavfi",
+            "-i",
+            "smptebars=size=1920x1080:rate=30",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=1000:sample_rate=48000",
+            "-map",
+            "0:v:0",
+            "-map",
+            "1:a:0",
             # hevc encoder: no -profile:v, no -sc_threshold, uses -x265-params
-            "-c:v", "libx265", "-preset", "veryfast",
-            "-b:v", "5000k", "-maxrate", "5000k", "-bufsize", "10000k",
-            "-g", "60", "-keyint_min", "60",
-            "-x265-params", "scenecut=0",
-            "-bf", "2", "-pix_fmt", "yuv420p",
-            "-c:a:0", "aac", "-b:a:0", "128k", "-ac:a:0", "2", "-ar:a:0", "48000",
-            "-metadata:s:a:0", "language=und",
-            "-f", "mpegts",
+            "-c:v",
+            "libx265",
+            "-preset",
+            "veryfast",
+            "-b:v",
+            "5000k",
+            "-maxrate",
+            "5000k",
+            "-bufsize",
+            "10000k",
+            "-g",
+            "60",
+            "-keyint_min",
+            "60",
+            "-x265-params",
+            "scenecut=0",
+            "-bf",
+            "2",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a:0",
+            "aac",
+            "-b:a:0",
+            "128k",
+            "-ac:a:0",
+            "2",
+            "-ar:a:0",
+            "48000",
+            "-metadata:s:a:0",
+            "language=und",
+            "-f",
+            "mpegts",
             "udp://10.0.0.1:5000",
         ]
         assert cmd == expected
@@ -232,6 +352,7 @@ class TestHevcUdp:
 # Test 4: SRT output
 # ---------------------------------------------------------------------------
 
+
 class TestSrtOutput:
     def _cfg(self) -> FeedConfig:
         return _feed(output=_output(protocol="srt", destination="srt://ingest.example.com:9000"))
@@ -240,17 +361,53 @@ class TestSrtOutput:
         cmd = build_command(self._cfg())
         expected = [
             *_PREFIX,
-            "-re", "-f", "lavfi", "-i", "smptebars=size=1920x1080:rate=30",
-            "-f", "lavfi", "-i", "sine=frequency=1000:sample_rate=48000",
-            "-map", "0:v:0",
-            "-map", "1:a:0",
-            "-c:v", "libx264", "-preset", "veryfast", "-profile:v", "main",
-            "-b:v", "5000k", "-maxrate", "5000k", "-bufsize", "10000k",
-            "-g", "60", "-keyint_min", "60", "-sc_threshold", "0",
-            "-bf", "2", "-pix_fmt", "yuv420p",
-            "-c:a:0", "aac", "-b:a:0", "128k", "-ac:a:0", "2", "-ar:a:0", "48000",
-            "-metadata:s:a:0", "language=und",
-            "-f", "mpegts",
+            "-re",
+            "-f",
+            "lavfi",
+            "-i",
+            "smptebars=size=1920x1080:rate=30",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=1000:sample_rate=48000",
+            "-map",
+            "0:v:0",
+            "-map",
+            "1:a:0",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "veryfast",
+            "-profile:v",
+            "main",
+            "-b:v",
+            "5000k",
+            "-maxrate",
+            "5000k",
+            "-bufsize",
+            "10000k",
+            "-g",
+            "60",
+            "-keyint_min",
+            "60",
+            "-sc_threshold",
+            "0",
+            "-bf",
+            "2",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a:0",
+            "aac",
+            "-b:a:0",
+            "128k",
+            "-ac:a:0",
+            "2",
+            "-ar:a:0",
+            "48000",
+            "-metadata:s:a:0",
+            "language=und",
+            "-f",
+            "mpegts",
             "srt://ingest.example.com:9000",
         ]
         assert cmd == expected
@@ -265,6 +422,7 @@ class TestSrtOutput:
 # ---------------------------------------------------------------------------
 # Test 5: Three audio tracks with different languages
 # ---------------------------------------------------------------------------
+
 
 class TestThreeAudioTracks:
     def _cfg(self) -> FeedConfig:
@@ -299,18 +457,43 @@ class TestThreeAudioTracks:
         tracks = [_audio(language="eng"), _audio(language="spa"), _audio(language="fra")]
         args = _audio_encoder_args(tracks)
         assert args == [
-            "-c:a:0", "aac", "-b:a:0", "128k", "-ac:a:0", "2", "-ar:a:0", "48000",
-            "-metadata:s:a:0", "language=eng",
-            "-c:a:1", "aac", "-b:a:1", "128k", "-ac:a:1", "2", "-ar:a:1", "48000",
-            "-metadata:s:a:1", "language=spa",
-            "-c:a:2", "aac", "-b:a:2", "128k", "-ac:a:2", "2", "-ar:a:2", "48000",
-            "-metadata:s:a:2", "language=fra",
+            "-c:a:0",
+            "aac",
+            "-b:a:0",
+            "128k",
+            "-ac:a:0",
+            "2",
+            "-ar:a:0",
+            "48000",
+            "-metadata:s:a:0",
+            "language=eng",
+            "-c:a:1",
+            "aac",
+            "-b:a:1",
+            "128k",
+            "-ac:a:1",
+            "2",
+            "-ar:a:1",
+            "48000",
+            "-metadata:s:a:1",
+            "language=spa",
+            "-c:a:2",
+            "aac",
+            "-b:a:2",
+            "128k",
+            "-ac:a:2",
+            "2",
+            "-ar:a:2",
+            "48000",
+            "-metadata:s:a:2",
+            "language=fra",
         ]
 
 
 # ---------------------------------------------------------------------------
 # Test 6 & 7: Duration present vs absent
 # ---------------------------------------------------------------------------
+
 
 class TestDuration:
     def test_with_duration_600(self) -> None:
@@ -342,6 +525,7 @@ class TestDuration:
 # Test 8: Pattern variations (smptebars vs testsrc2)
 # ---------------------------------------------------------------------------
 
+
 class TestVideoPattern:
     def test_smptebars_input(self) -> None:
         args = _video_input_args(_video(pattern="smptebars"))
@@ -371,6 +555,7 @@ class TestVideoPattern:
 # Test 9: Bitrate and preset combinations
 # ---------------------------------------------------------------------------
 
+
 class TestBitrateAndPreset:
     def test_low_bitrate_ultrafast(self) -> None:
         args = _video_encoder_args(_video(bitrate_kbps=1000, preset="ultrafast"))
@@ -399,14 +584,18 @@ class TestBitrateAndPreset:
 # Test 10: Resolution → correct dimensions and GOP
 # ---------------------------------------------------------------------------
 
+
 class TestResolutionAndGop:
-    @pytest.mark.parametrize("resolution,expected_filter,expected_gop", [
-        ("480p30",  "smptebars=size=854x480:rate=30",   "60"),
-        ("720p30",  "smptebars=size=1280x720:rate=30",  "60"),
-        ("720p60",  "smptebars=size=1280x720:rate=60",  "120"),
-        ("1080p30", "smptebars=size=1920x1080:rate=30", "60"),
-        ("1080p60", "smptebars=size=1920x1080:rate=60", "120"),
-    ])
+    @pytest.mark.parametrize(
+        "resolution,expected_filter,expected_gop",
+        [
+            ("480p30", "smptebars=size=854x480:rate=30", "60"),
+            ("720p30", "smptebars=size=1280x720:rate=30", "60"),
+            ("720p60", "smptebars=size=1280x720:rate=60", "120"),
+            ("1080p30", "smptebars=size=1920x1080:rate=30", "60"),
+            ("1080p60", "smptebars=size=1920x1080:rate=60", "120"),
+        ],
+    )
     def test_resolution(self, resolution: str, expected_filter: str, expected_gop: str) -> None:
         v = _video(resolution=resolution, keyframe_interval_seconds=2)
         input_args = _video_input_args(v)
@@ -424,6 +613,7 @@ class TestResolutionAndGop:
 # ---------------------------------------------------------------------------
 # Test 11: Audio source variations
 # ---------------------------------------------------------------------------
+
 
 class TestAudioSource:
     def test_sine_1khz(self) -> None:
@@ -455,6 +645,7 @@ class TestAudioSource:
 # Test 12: Audio codec variations
 # ---------------------------------------------------------------------------
 
+
 class TestAudioCodec:
     def test_ac3_codec(self) -> None:
         args = _audio_encoder_args([_audio(codec="ac3")])
@@ -469,6 +660,7 @@ class TestAudioCodec:
 # ---------------------------------------------------------------------------
 # Test 13: Map args
 # ---------------------------------------------------------------------------
+
 
 class TestMapArgs:
     def test_single_audio(self) -> None:
@@ -487,6 +679,7 @@ class TestMapArgs:
 # ---------------------------------------------------------------------------
 # Test 14: Output args
 # ---------------------------------------------------------------------------
+
 
 class TestOutputArgs:
     def test_rtmp_flv(self) -> None:
@@ -509,6 +702,7 @@ class TestOutputArgs:
 # ---------------------------------------------------------------------------
 # Test 15: B-frames and pixel format flags
 # ---------------------------------------------------------------------------
+
 
 class TestBframesAndPixFmt:
     def test_default_bframes_emits_bf_2(self) -> None:
@@ -549,6 +743,7 @@ class TestBframesAndPixFmt:
 # ---------------------------------------------------------------------------
 # Test 16: Audio profile flag
 # ---------------------------------------------------------------------------
+
 
 class TestAudioProfile:
     def test_profile_none_not_emitted(self) -> None:
