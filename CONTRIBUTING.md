@@ -18,7 +18,7 @@ brew install ffmpeg          # macOS
 sudo apt install ffmpeg      # Ubuntu / Debian
 
 # Clone and set up
-git clone https://github.com/IsrajurRahman/mockfeed.git
+git clone https://github.com/mockfeed/mockfeed.git
 cd mockfeed
 make install         # set up dev environment (venv + dependencies)
 uv tool install -e . # install mockfeed CLI globally (editable)
@@ -39,7 +39,7 @@ make lint                    # ruff check + pyright strict
 make format                  # ruff format + autofix
 ```
 
-Bug reports and pull requests are welcome via [GitHub Issues](https://github.com/IsrajurRahman/mockfeed/issues).
+Bug reports and pull requests are welcome via [GitHub Issues](https://github.com/mockfeed/mockfeed/issues).
 
 ---
 

@@ -44,8 +44,11 @@ mockfeed push --preset aws-medialive-rtmp \
 brew install ffmpeg          # macOS
 sudo apt install ffmpeg      # Ubuntu / Debian
 
-# Install mockfeed
-uv tool install git+https://github.com/IsrajurRahman/mockfeed.git
+# Install mockfeed (pinning to a tag is recommended)
+uv tool install git+https://github.com/mockfeed/mockfeed.git@v0.1.0
+
+# Or latest development version
+uv tool install git+https://github.com/mockfeed/mockfeed.git
 
 # Verify
 mockfeed version
@@ -99,11 +102,6 @@ mockfeed push --preset aws-medialive-rtmp \
   exits cleanly on Ctrl-C.
 - **Validate without running** — `mockfeed validate feed.yaml` checks a config file for schema
   errors without starting FFmpeg.
-
-## Status
-
-Pre-MVP. This is a personal tool used for client work integrating with cloud video services.
-The command interface and config schema may change without notice. There is no versioned release yet.
 
 ---
 
