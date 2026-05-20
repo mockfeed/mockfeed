@@ -296,7 +296,7 @@ Presets are YAML files bundled with the package that encode the encoder requirem
 specific cloud video services. Use `mockfeed presets list` to list them and
 `mockfeed presets show <name>` to inspect the full YAML.
 
-When a preset is loaded, `--destination` replaces the placeholder destination and sets the
+When a preset is loaded, `--destination` replaces the sentinel destination and sets the
 protocol from the URL scheme. All other CLI flags (`--resolution`, `--bitrate`, etc.) override
 the preset's values.
 

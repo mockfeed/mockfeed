@@ -53,5 +53,8 @@ audio:
 
 output:
   protocol: srt
-  # Replace with your MediaConnect flow source ingest IP and port at runtime via --destination.
-  destination: srt://placeholder.example.com:9998
+  # REQUIRED: override this at runtime with --destination.
+  # The value below is a sentinel — it will never resolve and will be rejected
+  # if you attempt to push without supplying a real destination.
+  # Your MediaConnect ingest IP and port appear on the flow's Source tab.
+  destination: srt://replace-me.example.com:9998

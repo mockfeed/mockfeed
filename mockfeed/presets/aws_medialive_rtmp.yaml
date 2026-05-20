@@ -53,5 +53,8 @@ audio:
 
 output:
   protocol: rtmp
-  # Replace with your MediaLive RTMP_PUSH input URL at runtime via --destination.
-  destination: rtmp://placeholder.example.com/live/stream-key
+  # REQUIRED: override this at runtime with --destination.
+  # The value below is a sentinel — it will never resolve and will be rejected
+  # if you attempt to push without supplying a real destination.
+  # Your MediaLive RTMP_PUSH input URL appears on the channel's Input tab.
+  destination: rtmp://replace-me.example.com/live/stream-key

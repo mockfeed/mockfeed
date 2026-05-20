@@ -6,6 +6,26 @@ from mockfeed.config.feed_config import FeedConfig
 from mockfeed.config.loaders import ConfigLoadError, load_preset_config
 from mockfeed.presets.registry import PresetMetadata, preset_registry
 
+# Preset YAMLs contain sentinel destinations (replace-me.example.com) that are
+# intentionally rejected by validate_destination_url. Tests that need to build a
+# full FeedConfig from preset data must substitute a real-but-local destination.
+_RTMP_TEST_DEST = "rtmp://127.0.0.1:1935/live/test"
+_SRT_TEST_DEST = "srt://127.0.0.1:9998"
+
+
+def _medialive_fd() -> dict:
+    data = preset_registry.get_preset("aws-medialive-rtmp")
+    fd = {k: v for k, v in data.items() if k not in ("name", "description")}
+    fd["output"] = {**fd["output"], "destination": _RTMP_TEST_DEST}
+    return fd
+
+
+def _mediaconnect_fd() -> dict:
+    data = preset_registry.get_preset("aws-mediaconnect-srt-listener")
+    fd = {k: v for k, v in data.items() if k not in ("name", "description")}
+    fd["output"] = {**fd["output"], "destination": _SRT_TEST_DEST}
+    return fd
+
 # ---------------------------------------------------------------------------
 # list_presets
 # ---------------------------------------------------------------------------
@@ -81,50 +101,36 @@ class TestGetPreset:
         assert data.get("description")
 
     def test_medialive_validates_as_feed_config(self) -> None:
-        data = preset_registry.get_preset("aws-medialive-rtmp")
-        fd = {k: v for k, v in data.items() if k not in ("name", "description")}
-        config = FeedConfig.model_validate(fd)
+        config = FeedConfig.model_validate(_medialive_fd())
         assert config.video.resolution == "1080p30"
         assert config.video.codec == "h264"
         assert config.output.protocol == "rtmp"
 
     def test_mediaconnect_validates_as_feed_config(self) -> None:
-        data = preset_registry.get_preset("aws-mediaconnect-srt-listener")
-        fd = {k: v for k, v in data.items() if k not in ("name", "description")}
-        config = FeedConfig.model_validate(fd)
+        config = FeedConfig.model_validate(_mediaconnect_fd())
         assert config.video.resolution == "1080p30"
         assert config.output.protocol == "srt"
 
     def test_medialive_gop_is_2_seconds(self) -> None:
-        data = preset_registry.get_preset("aws-medialive-rtmp")
-        fd = {k: v for k, v in data.items() if k not in ("name", "description")}
-        config = FeedConfig.model_validate(fd)
+        config = FeedConfig.model_validate(_medialive_fd())
         assert config.video.keyframe_interval_seconds == 2
 
     def test_medialive_audio_is_aac_stereo_48k(self) -> None:
-        data = preset_registry.get_preset("aws-medialive-rtmp")
-        fd = {k: v for k, v in data.items() if k not in ("name", "description")}
-        config = FeedConfig.model_validate(fd)
+        config = FeedConfig.model_validate(_medialive_fd())
         assert config.audio[0].codec == "aac"
         assert config.audio[0].channels == 2
         assert config.audio[0].sample_rate == 48000
 
     def test_mediaconnect_gop_is_2_seconds(self) -> None:
-        data = preset_registry.get_preset("aws-mediaconnect-srt-listener")
-        fd = {k: v for k, v in data.items() if k not in ("name", "description")}
-        config = FeedConfig.model_validate(fd)
+        config = FeedConfig.model_validate(_mediaconnect_fd())
         assert config.video.keyframe_interval_seconds == 2
 
     def test_medialive_bframes_is_zero(self) -> None:
-        data = preset_registry.get_preset("aws-medialive-rtmp")
-        fd = {k: v for k, v in data.items() if k not in ("name", "description")}
-        config = FeedConfig.model_validate(fd)
+        config = FeedConfig.model_validate(_medialive_fd())
         assert config.video.bframes == 0
 
     def test_medialive_audio_profile_is_aac_low(self) -> None:
-        data = preset_registry.get_preset("aws-medialive-rtmp")
-        fd = {k: v for k, v in data.items() if k not in ("name", "description")}
-        config = FeedConfig.model_validate(fd)
+        config = FeedConfig.model_validate(_medialive_fd())
         assert config.audio[0].profile == "aac_low"
 
 

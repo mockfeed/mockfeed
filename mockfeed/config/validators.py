@@ -15,9 +15,15 @@ _BLOCKED_NETWORKS: list[ipaddress.IPv4Network | ipaddress.IPv6Network] = [
     ipaddress.ip_network("0.0.0.0/32"),
 ]
 
+# Sentinel hostname fragment written into preset YAMLs. If a user runs
+# `mockfeed push --preset <name>` without providing --destination, the preset's
+# sentinel value reaches here and produces a clear error instead of a confusing
+# connection failure.
+_SENTINEL_FRAGMENT = "replace-me"
 
-def validate_destination_url(url: str) -> str:
-    """Check scheme whitelist and reject invalid IP ranges.
+
+def validate_destination_url(url: str) -> None:
+    """Check scheme whitelist, sentinel hosts, and blocked IP ranges.
 
     Loopback (127.0.0.0/8) and private (RFC1918) addresses are allowed —
     local and LAN testing are legitimate use cases for a CLI tool.
@@ -34,14 +40,18 @@ def validate_destination_url(url: str) -> str:
     if not hostname:
         raise ValueError(f"Destination URL has no hostname: '{url}'.")
 
+    if _SENTINEL_FRAGMENT in hostname.lower():
+        raise ValueError(
+            "This destination looks like a preset sentinel. "
+            "Provide --destination with your real endpoint."
+        )
+
     try:
         addr = ipaddress.ip_address(hostname)
     except ValueError:
         # Not a bare IP address — it's a hostname/domain, skip network check.
-        return url
+        return
 
     for network in _BLOCKED_NETWORKS:
         if addr in network:
             raise ValueError(f"Destination address '{hostname}' is in a blocked range ({network}).")
-
-    return url

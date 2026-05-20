@@ -326,6 +326,45 @@ class TestInvalidDestination:
 
 
 # ---------------------------------------------------------------------------
+# Sentinel destination
+# ---------------------------------------------------------------------------
+
+
+class TestSentinelDestination:
+    def test_replace_me_rtmp_rejected(self) -> None:
+        with pytest.raises(ValidationError, match="sentinel"):
+            FeedConfig.model_validate(
+                make_feed(output=make_output(destination="rtmp://replace-me.example.com/live/key"))
+            )
+
+    def test_replace_me_srt_rejected(self) -> None:
+        with pytest.raises(ValidationError, match="sentinel"):
+            FeedConfig.model_validate(
+                make_feed(
+                    output=make_output(protocol="srt", destination="srt://replace-me.example.com:9998")
+                )
+            )
+
+    def test_replace_me_case_insensitive(self) -> None:
+        with pytest.raises(ValidationError, match="sentinel"):
+            FeedConfig.model_validate(
+                make_feed(output=make_output(destination="rtmp://REPLACE-ME.example.com/live/key"))
+            )
+
+    def test_replace_me_subdomain_rejected(self) -> None:
+        with pytest.raises(ValidationError, match="sentinel"):
+            FeedConfig.model_validate(
+                make_feed(output=make_output(destination="rtmp://host.replace-me.example.com/live/key"))
+            )
+
+    def test_normal_hostname_not_affected(self) -> None:
+        cfg = FeedConfig.model_validate(
+            make_feed(output=make_output(destination="rtmp://ingest.example.com/live/key"))
+        )
+        assert cfg.output.protocol == "rtmp"
+
+
+# ---------------------------------------------------------------------------
 # Invalid: duration
 # ---------------------------------------------------------------------------
 
