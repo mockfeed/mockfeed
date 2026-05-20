@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
@@ -9,7 +10,7 @@ from pydantic import ValidationError
 from rich.console import Console
 
 from mockfeed.config.feed_config import AudioTrack, FeedConfig, OutputConfig, VideoConfig
-from mockfeed.config.loaders import ConfigLoadError, load_preset_config
+from mockfeed.config.loaders import ConfigLoadError, load_config_from_file, load_preset_config
 from mockfeed.config.validators import validate_destination_url
 from mockfeed.output.reporter import render_config
 from mockfeed.presets.registry import preset_registry
@@ -37,11 +38,7 @@ def run_interactive_flow() -> FeedConfig | None:
         choices=[
             questionary.Choice("Build a custom feed", value="custom"),
             questionary.Choice("Use a preset", value="preset"),
-            questionary.Choice(
-                "Load from config file  → coming soon",
-                value="file",
-                disabled="not yet implemented",
-            ),
+            questionary.Choice("Load from config file", value="file"),
         ],
     ).ask()
 
@@ -50,6 +47,9 @@ def run_interactive_flow() -> FeedConfig | None:
 
     if mode == "preset":
         return _ask_preset_config()
+
+    if mode == "file":
+        return _ask_file_config()
 
     return _ask_custom_config()
 
@@ -105,6 +105,40 @@ def _ask_preset_config() -> FeedConfig | None:
         return None
 
     return config
+
+
+# ---------------------------------------------------------------------------
+# File config flow
+# ---------------------------------------------------------------------------
+
+
+def _ask_file_config() -> FeedConfig | None:
+    while True:
+        path_str = questionary.text(
+            "Config file path:",
+            default="./feed.yaml",
+            validate=_path_validator,
+        ).ask()
+        if path_str is None:
+            return None
+
+        try:
+            config = load_config_from_file(Path(path_str))
+        except ConfigLoadError as exc:
+            console.print(f"\n[bold red]Error loading config:[/bold red]\n{exc}\n")
+            retry = questionary.confirm("Try a different path?", default=True).ask()
+            if not retry:
+                return None
+            continue
+
+        console.print()
+        console.print(render_config(config))
+
+        confirmed = questionary.confirm("Start feed?", default=True).ask()
+        if not confirmed:
+            return None
+
+        return config
 
 
 # ---------------------------------------------------------------------------
@@ -299,6 +333,15 @@ def _ask_duration() -> int | None | object:
 # ---------------------------------------------------------------------------
 # Validators  (module-level so tests can import and unit-test them directly)
 # ---------------------------------------------------------------------------
+
+
+def _path_validator(value: str) -> bool | str:
+    p = Path(value)
+    if not p.exists():
+        return f"File not found: {value}"
+    if not p.is_file():
+        return f"Not a file: {value}"
+    return True
 
 
 def _bitrate_validator(value: str) -> bool | str:

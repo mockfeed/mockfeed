@@ -1,17 +1,23 @@
 from __future__ import annotations
 
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
 
+from mockfeed.config.loaders import load_config_from_file
 from mockfeed.interactive import (
     _bitrate_validator,
     _dest_validator,
     _duration_validator,
     _language_validator,
+    _path_validator,
     _track_count_validator,
     run_interactive_flow,
 )
+
+_EXAMPLES_DIR = Path(__file__).parent.parent.parent / "examples"
+_UDP_YAML = _EXAMPLES_DIR / "udp_localhost.yaml"
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -253,3 +259,96 @@ class TestDestValidator:
     def test_unknown_scheme(self):
         result = _dest_validator("rtmp")("http://server.example.com/live")
         assert result is not True
+
+
+# ---------------------------------------------------------------------------
+# File config flow
+# ---------------------------------------------------------------------------
+
+
+class TestFileConfigFlow:
+    def test_valid_path_returns_feed_config(self):
+        s, t, c = _patch_prompts(
+            selects=["file"],
+            texts=[str(_UDP_YAML)],
+            confirms=[True],
+        )
+        with s, t, c:
+            config = run_interactive_flow()
+        assert config is not None
+
+    def test_valid_path_config_matches_direct_load(self):
+        s, t, c = _patch_prompts(
+            selects=["file"],
+            texts=[str(_UDP_YAML)],
+            confirms=[True],
+        )
+        with s, t, c:
+            config = run_interactive_flow()
+        assert config == load_config_from_file(_UDP_YAML)
+
+    def test_nonexistent_path_returns_none(self):
+        s, t, c = _patch_prompts(
+            selects=["file"],
+            texts=["/tmp/mockfeed_does_not_exist_xyz.yaml"],
+            confirms=[False],  # "Try a different path?" → No
+        )
+        with s, t, c:
+            config = run_interactive_flow()
+        assert config is None
+
+    def test_nonexistent_path_does_not_raise(self):
+        s, t, c = _patch_prompts(
+            selects=["file"],
+            texts=["/tmp/mockfeed_does_not_exist_xyz.yaml"],
+            confirms=[False],
+        )
+        with s, t, c:
+            # Must not propagate any exception
+            result = run_interactive_flow()
+        assert result is None
+
+    def test_cancel_at_path_prompt_returns_none(self):
+        s, t, c = _patch_prompts(selects=["file"], texts=[None], confirms=[])
+        with s, t, c:
+            assert run_interactive_flow() is None
+
+    def test_decline_start_returns_none(self):
+        s, t, c = _patch_prompts(
+            selects=["file"],
+            texts=[str(_UDP_YAML)],
+            confirms=[False],  # Start feed? → No
+        )
+        with s, t, c:
+            assert run_interactive_flow() is None
+
+    def test_cancel_at_retry_confirm_returns_none(self):
+        s, t, c = _patch_prompts(
+            selects=["file"],
+            texts=["/tmp/mockfeed_does_not_exist_xyz.yaml"],
+            confirms=[None],  # Ctrl-C at "Try a different path?"
+        )
+        with s, t, c:
+            assert run_interactive_flow() is None
+
+
+# ---------------------------------------------------------------------------
+# Path validator
+# ---------------------------------------------------------------------------
+
+
+class TestPathValidator:
+    def test_valid_file(self, tmp_path: Path) -> None:
+        f = tmp_path / "feed.yaml"
+        f.write_text("content")
+        assert _path_validator(str(f)) is True
+
+    def test_nonexistent_returns_error_string(self, tmp_path: Path) -> None:
+        result = _path_validator(str(tmp_path / "missing.yaml"))
+        assert result is not True
+        assert isinstance(result, str)
+
+    def test_directory_returns_error_string(self, tmp_path: Path) -> None:
+        result = _path_validator(str(tmp_path))
+        assert result is not True
+        assert isinstance(result, str)
