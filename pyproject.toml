@@ -14,9 +14,18 @@ dependencies = [
     "rich>=13.0",
     "questionary>=2.0",
 ]
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "Israjur Rahman" }]
+keywords = ["ffmpeg", "video", "streaming", "rtmp", "srt", "testing", "aws-medialive", "mediaconnect"]
 
 [project.scripts]
 mockfeed = "mockfeed.cli:app"
+
+[project.urls]
+Homepage = "https://github.com/mockfeed/mockfeed"
+Repository = "https://github.com/mockfeed/mockfeed"
+Issues = "https://github.com/mockfeed/mockfeed/issues"
 
 [dependency-groups]
 dev = [
