@@ -206,7 +206,7 @@ The `output.container` field is derived automatically and does not need to be se
 
 The destination URL scheme must match `output.protocol`. Supported destination schemes: `rtmp`,
 `rtmps`, `srt`, `udp`. Loopback (127.x) and RFC1918 private addresses are allowed. The
-unspecified address `0.0.0.0` and link-link range `169.254.0.0/16` are rejected.
+unspecified address `0.0.0.0` and link-local range `169.254.0.0/16` are rejected.
 
 **Minimal valid config (RTMP, all defaults):**
 
