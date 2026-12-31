@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "mockfeed"
-version = "0.1.0"
+version = "0.1.1"
 description = "CLI tool for generating test video feeds and pushing them to cloud video services"
 requires-python = ">=3.13"
 dependencies = [
