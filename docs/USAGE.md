@@ -160,7 +160,7 @@ Print the version string and exit.
 
 ```bash
 mockfeed version
-# mockfeed 0.1.0
+# mockfeed 0.1.1
 ```
 
 ---

@@ -46,7 +46,7 @@ brew install ffmpeg          # macOS
 sudo apt install ffmpeg      # Ubuntu / Debian
 
 # Install mockfeed (pinning to a tag is recommended)
-uv tool install git+https://github.com/mockfeed/mockfeed.git@v0.1.0
+uv tool install git+https://github.com/mockfeed/mockfeed.git@v0.1.1
 
 # Or latest development version
 uv tool install git+https://github.com/mockfeed/mockfeed.git
