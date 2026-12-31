@@ -46,7 +46,7 @@ or a bare `--destination` must be provided as the base configuration.
 | `--resolution` | | string | Override resolution: `480p30`, `720p30`, `720p60`, `1080p30`, `1080p60` |
 | `--codec` | | string | Override video codec: `h264` or `hevc` |
 | `--bitrate` | | integer | Override video bitrate in kbps (500–20000) |
-| `--audio-tracks` | | integer | Override number of audio tracks (1–8) |
+| `--audio-tracks` | | integer | Override number of audio tracks (1–8; RTMP/RTMPS allow only 1). Extra tracks copy the last configured one |
 | `--duration` | | integer | Override feed duration in seconds (10–86400) |
 
 `--config` and `--preset` are mutually exclusive. `--destination` is required when using `--preset`
@@ -183,7 +183,7 @@ video:
   bframes: 2                  # 0–16; B-frames per GOP                      [default: 2]
   pix_fmt: yuv420p            # yuv420p | yuv422p | yuv444p                 [default: yuv420p]
 
-audio:                        # 1–8 tracks
+audio:                        # 1–8 tracks (rtmp/rtmps: 1 only)
   - codec: aac                # aac | ac3 | mp2                             [default: aac]
     channels: 2               # 1 (mono) | 2 (stereo) | 6 (5.1)            [default: 2]
     sample_rate: 48000        # 44100 | 48000                               [default: 48000]
@@ -242,6 +242,9 @@ output:
 `testsrc2` (moving test pattern with frame counter), `mandelbrot` (Mandelbrot set zoom),
 `color` (solid black frame).
 
+`bitrate_kbps` is a constant bitrate: the encoder pads simple patterns such as colour bars with
+filler data so the feed stays close to the target.
+
 `preset` is the libx264/libx265 encoding speed preset. `veryfast` is a good default for
 live streaming; slower presets improve quality at the cost of CPU.
 
@@ -250,7 +253,7 @@ that require low latency (MediaLive, IVS). The default of `2` suits offline or V
 
 ### AudioTrack
 
-Up to 8 tracks. Each track maps to one FFmpeg audio input and one output stream.
+Up to 8 tracks over SRT/UDP; RTMP/RTMPS (FLV) allow only one. Each track maps to one FFmpeg audio input and one output stream.
 
 | Field | Type | Default | Constraints |
 |-------|------|---------|-------------|
@@ -406,6 +409,7 @@ indentation, unclosed brackets.
 The YAML is valid but a field value is rejected. Common examples:
 - `resolution: 4K` — not in the allowed list; use `1080p30`, `720p30`, etc.
 - `bitrate_kbps: 100` — below the 500 kbps minimum
+- `duration_second: 30` — `Unknown field`; field names must match the schema exactly
 - `language: English` — must be a 2–3 letter ISO 639-2 code like `eng`
 
 Run `mockfeed validate <path>` to see all errors at once before pushing.
@@ -460,6 +464,7 @@ future step based on actual need.
 
 Yes. Set `--audio-tracks N` on the command line (1–8), or define multiple entries under
 `audio:` in a config file. Each track gets its own codec, channel layout, and language tag.
+Multiple tracks require SRT or UDP; RTMP and RTMPS are limited to one track.
 
 **Can I customize a preset without editing any files?**
 

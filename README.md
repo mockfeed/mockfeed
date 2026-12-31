@@ -22,6 +22,7 @@ ffmpeg -re \
   -c:v libx264 -preset veryfast -profile:v main \
   -b:v 5000k -maxrate 5000k -bufsize 10000k \
   -g 60 -keyint_min 60 -sc_threshold 0 \
+  -x264-params nal-hrd=cbr \
   -bf 0 -pix_fmt yuv420p \
   -c:a aac -profile:a aac_low -b:a 128k -ac 2 -ar 48000 \
   -metadata:s:a:0 language=eng \

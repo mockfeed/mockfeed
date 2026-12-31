@@ -14,6 +14,7 @@ from mockfeed import __version__
 from mockfeed.config.feed_config import AudioTrack, FeedConfig, OutputConfig, VideoConfig
 from mockfeed.config.loaders import (
     ConfigLoadError,
+    format_validation_errors,
     load_config_from_file,
     load_preset_config,
     merge_cli_overrides,
@@ -183,8 +184,8 @@ def push(
             destination=destination,
             resolution=resolution or "1080p30",
             codec=codec or "h264",
-            bitrate_kbps=bitrate or 5000,
-            audio_track_count=audio_tracks or 1,
+            bitrate_kbps=5000 if bitrate is None else bitrate,
+            audio_track_count=1 if audio_tracks is None else audio_tracks,
             duration_seconds=duration,
         )
 
@@ -375,7 +376,6 @@ def _build_config(
         )
     except ValidationError as exc:
         console.print("[bold red]Configuration error:[/bold red]")
-        for error in exc.errors():
-            loc = " → ".join(str(x) for x in error["loc"])
-            console.print(f"  [red]•[/red] {loc}: {error['msg']}")
+        for line in format_validation_errors(exc):
+            console.print(f"  [red]•[/red] {line}")
         raise typer.Exit(1) from exc

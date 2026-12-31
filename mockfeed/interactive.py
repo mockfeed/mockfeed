@@ -200,12 +200,17 @@ def _ask_custom_config() -> FeedConfig | None:
 
     console.print()
 
-    # Protocol
+    # Protocol (RTMP's FLV container carries a single audio track)
+    rtmp_disabled = "one audio track only" if track_count > 1 else None
     protocol = questionary.select(
         "Output protocol:",
         choices=[
-            questionary.Choice("RTMP  — live streaming, most cloud services", value="rtmp"),
-            questionary.Choice("RTMPS — RTMP over TLS", value="rtmps"),
+            questionary.Choice(
+                "RTMP  — live streaming, most cloud services",
+                value="rtmp",
+                disabled=rtmp_disabled,
+            ),
+            questionary.Choice("RTMPS — RTMP over TLS", value="rtmps", disabled=rtmp_disabled),
             questionary.Choice("SRT   — Secure Reliable Transport", value="srt"),
             questionary.Choice("UDP   — raw UDP (local / LAN testing)", value="udp"),
         ],
