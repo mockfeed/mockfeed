@@ -138,6 +138,8 @@ class TestMinimalH264Rtmp:
             "60",
             "-sc_threshold",
             "0",
+            "-x264-params",
+            "nal-hrd=cbr",
             "-bf",
             "2",
             "-pix_fmt",
@@ -182,7 +184,10 @@ class TestMinimalH264Rtmp:
 
 class TestTwoAudioTracks:
     def _cfg(self) -> FeedConfig:
-        return _feed(audio=[_audio(language="eng"), _audio(language="spa")])
+        return _feed(
+            audio=[_audio(language="eng"), _audio(language="spa")],
+            output=_output("udp", "udp://10.0.0.1:5000"),
+        )
 
     def test_full_command(self) -> None:
         cmd = build_command(self._cfg())
@@ -225,6 +230,8 @@ class TestTwoAudioTracks:
             "60",
             "-sc_threshold",
             "0",
+            "-x264-params",
+            "nal-hrd=cbr",
             "-bf",
             "2",
             "-pix_fmt",
@@ -250,8 +257,8 @@ class TestTwoAudioTracks:
             "-metadata:s:a:1",
             "language=spa",
             "-f",
-            "flv",
-            "rtmp://ingest.example.com/live/key",
+            "mpegts",
+            "udp://10.0.0.1:5000",
         ]
         assert cmd == expected
 
@@ -311,7 +318,7 @@ class TestHevcUdp:
             "-keyint_min",
             "60",
             "-x265-params",
-            "scenecut=0",
+            "scenecut=0:hrd=1:strict-cbr=1",
             "-bf",
             "2",
             "-pix_fmt",
@@ -392,6 +399,8 @@ class TestSrtOutput:
             "60",
             "-sc_threshold",
             "0",
+            "-x264-params",
+            "nal-hrd=cbr",
             "-bf",
             "2",
             "-pix_fmt",
@@ -431,7 +440,8 @@ class TestThreeAudioTracks:
                 _audio(language="eng"),
                 _audio(language="spa"),
                 _audio(language="fra"),
-            ]
+            ],
+            output=_output("udp", "udp://10.0.0.1:5000"),
         )
 
     def test_three_audio_inputs(self) -> None:

@@ -7,11 +7,25 @@ from urllib.parse import urlparse
 import yaml
 from pydantic import ValidationError
 
-from mockfeed.config.feed_config import AudioTrack, FeedConfig, OutputConfig, VideoConfig
+from mockfeed.config.feed_config import FeedConfig
 
 
 class ConfigLoadError(Exception):
     """Raised when a config file cannot be loaded or is schema-invalid."""
+
+
+# Descriptive fields in preset YAMLs that are not part of FeedConfig.
+_PRESET_METADATA = frozenset({"name", "description"})
+
+
+def format_validation_errors(exc: ValidationError) -> list[str]:
+    """Return one readable ``field: message`` line per validation error."""
+    lines: list[str] = []
+    for error in exc.errors():
+        loc = " → ".join(str(x) for x in error["loc"])
+        msg = "Unknown field" if error["type"] == "extra_forbidden" else error["msg"]
+        lines.append(f"{loc}: {msg}" if loc else msg)
+    return lines
 
 
 def load_config_from_file(path: Path) -> FeedConfig:
@@ -37,13 +51,14 @@ def load_config_from_file(path: Path) -> FeedConfig:
             f"{path} must contain a YAML mapping at the top level, got {type(data).__name__}"
         )
 
+    # A preset YAML copied to a local file is a documented way to customise it.
+    fields = {k: v for k, v in data.items() if k not in _PRESET_METADATA}  # type: ignore[misc]
+
     try:
-        return FeedConfig.model_validate(data)
+        return FeedConfig.model_validate(fields)
     except ValidationError as exc:
         lines = [f"Schema errors in {path}:"]
-        for error in exc.errors():
-            loc = " → ".join(str(x) for x in error["loc"])
-            lines.append(f"  • {loc}: {error['msg']}")
+        lines += [f"  • {line}" for line in format_validation_errors(exc)]
         raise ConfigLoadError("\n".join(lines)) from exc
 
 
@@ -54,48 +69,47 @@ def merge_cli_overrides(config: FeedConfig, overrides: dict[str, Any]) -> FeedCo
     Accepted keys:
 
     * ``resolution``, ``codec``, ``bitrate_kbps``  → update ``video``
-    * ``audio_track_count``                         → rebuild audio list with defaults
+    * ``audio_track_count``                         → truncate, or repeat the last track
     * ``destination``                               → update ``output`` (protocol derived from URL)
     * ``duration_seconds``                          → top-level field
 
-    Uses :meth:`~pydantic.BaseModel.model_copy` for the top-level merge;
-    nested sub-models are reconstructed and re-validated before being passed in.
+    The merged result is validated as a whole, so overrides obey the same
+    constraints as a config file.  Raises :class:`ConfigLoadError` on violation.
     """
     if not overrides:
         return config
 
-    top: dict[str, Any] = {}
+    data = config.model_dump()
 
-    # ---- video sub-model ---------------------------------------------------
-    video_changes = {
-        k: overrides[k] for k in ("resolution", "codec", "bitrate_kbps") if k in overrides
-    }
-    if video_changes:
-        try:
-            top["video"] = VideoConfig.model_validate(config.video.model_dump() | video_changes)
-        except ValidationError as exc:
-            _raise_override_error(exc)
+    for key in ("resolution", "codec", "bitrate_kbps"):
+        if key in overrides:
+            data["video"][key] = overrides[key]
 
-    # ---- audio list --------------------------------------------------------
     if "audio_track_count" in overrides:
-        top["audio"] = [AudioTrack() for _ in range(overrides["audio_track_count"])]
+        # Keep the configured tracks (codec, profile, language, ...) rather than
+        # falling back to defaults, which would drop preset requirements.
+        tracks = data["audio"]
+        data["audio"] = [
+            tracks[min(i, len(tracks) - 1)] for i in range(overrides["audio_track_count"])
+        ]
 
-    # ---- output / destination ----------------------------------------------
     if "destination" in overrides:
-        new_dest: str = overrides["destination"]
-        try:
-            top["output"] = OutputConfig(
-                protocol=urlparse(new_dest).scheme,  # type: ignore[arg-type]
-                destination=new_dest,
-            )
-        except ValidationError as exc:
-            _raise_override_error(exc)
+        destination: str = overrides["destination"]
+        # container is omitted so it is re-derived from the new protocol.
+        data["output"] = {
+            "protocol": urlparse(destination).scheme,
+            "destination": destination,
+        }
 
-    # ---- duration ----------------------------------------------------------
     if "duration_seconds" in overrides:
-        top["duration_seconds"] = overrides["duration_seconds"]
+        data["duration_seconds"] = overrides["duration_seconds"]
 
-    return config.model_copy(update=top)
+    try:
+        return FeedConfig.model_validate(data)
+    except ValidationError as exc:
+        lines = ["CLI override produced an invalid config:"]
+        lines += [f"  • {line}" for line in format_validation_errors(exc)]
+        raise ConfigLoadError("\n".join(lines)) from exc
 
 
 def load_preset_config(preset_data: dict[str, Any], destination: str) -> FeedConfig:
@@ -113,8 +127,7 @@ def load_preset_config(preset_data: dict[str, Any], destination: str) -> FeedCon
 
     Raises :class:`ConfigLoadError` on any schema violation.
     """
-    skip = {"name", "description"}
-    data: dict[str, Any] = {k: v for k, v in preset_data.items() if k not in skip}
+    data: dict[str, Any] = {k: v for k, v in preset_data.items() if k not in _PRESET_METADATA}
     protocol = urlparse(destination).scheme
     data["output"] = {"protocol": protocol, "destination": destination}
 
@@ -122,15 +135,5 @@ def load_preset_config(preset_data: dict[str, Any], destination: str) -> FeedCon
         return FeedConfig.model_validate(data)
     except ValidationError as exc:
         lines = ["Preset config is invalid:"]
-        for error in exc.errors():
-            loc = " → ".join(str(x) for x in error["loc"])
-            lines.append(f"  • {loc}: {error['msg']}")
+        lines += [f"  • {line}" for line in format_validation_errors(exc)]
         raise ConfigLoadError("\n".join(lines)) from exc
-
-
-def _raise_override_error(exc: ValidationError) -> None:
-    lines = ["CLI override produced an invalid config:"]
-    for error in exc.errors():
-        loc = " → ".join(str(x) for x in error["loc"])
-        lines.append(f"  • {loc}: {error['msg']}")
-    raise ConfigLoadError("\n".join(lines))

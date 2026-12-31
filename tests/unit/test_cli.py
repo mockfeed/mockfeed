@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from unittest.mock import patch
 
+import pytest
 from typer.testing import CliRunner
 
 from mockfeed import __version__
@@ -45,3 +46,24 @@ def test_no_args_runs_feed_when_flow_returns_config() -> None:
         result = runner.invoke(app, [])
     mock_run.assert_called_once_with(cfg)
     assert result.exit_code == 0
+
+
+@pytest.mark.parametrize("base", [[], ["--preset", "aws-medialive-rtmp"]])
+@pytest.mark.parametrize(
+    "flags",
+    [["--duration", "-5"], ["--audio-tracks", "0"], ["--audio-tracks", "2"], ["--bitrate", "0"]],
+)
+def test_push_rejects_invalid_flags(base: list[str], flags: list[str]) -> None:
+    with patch("mockfeed.cli._run_feed") as mock_run:
+        result = runner.invoke(app, ["push", *base, "-d", "rtmp://127.0.0.1/live/key", *flags])
+    assert result.exit_code == 1
+    mock_run.assert_not_called()
+
+
+def test_push_audio_tracks_keeps_preset_audio_settings() -> None:
+    args = ["push", "-p", "aws-medialive-rtmp", "-d", "rtmp://127.0.0.1/live/key"]
+    with patch("mockfeed.cli._run_feed") as mock_run:
+        result = runner.invoke(app, [*args, "--audio-tracks", "1"])
+    assert result.exit_code == 0
+    track = mock_run.call_args.args[0].audio[0]
+    assert (track.profile, track.language) == ("aac_low", "eng")

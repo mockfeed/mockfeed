@@ -230,7 +230,7 @@ class TestMergeCliOverridesAudio:
         result = merge_cli_overrides(multi, {"audio_track_count": 1})
         assert len(result.audio) == 1
 
-    def test_audio_override_uses_defaults(self, base_config: FeedConfig) -> None:
+    def test_audio_override_repeats_configured_track(self, base_config: FeedConfig) -> None:
         result = merge_cli_overrides(base_config, {"audio_track_count": 2})
         assert result.audio[0].codec == "aac"
         assert result.audio[1].channels == 2
@@ -280,3 +280,54 @@ class TestMergeCliOverridesPartial:
         assert result.output.destination == base_config.output.destination
         assert result.duration_seconds == base_config.duration_seconds
         assert len(result.audio) == len(base_config.audio)
+
+
+# ---------------------------------------------------------------------------
+# Regressions
+# ---------------------------------------------------------------------------
+
+
+class TestMergeCliOverridesValidation:
+    @pytest.mark.parametrize(
+        "overrides",
+        [
+            {"duration_seconds": -5},
+            {"duration_seconds": 9},
+            {"duration_seconds": 86401},
+            {"audio_track_count": -1},
+            {"audio_track_count": 0},
+            {"audio_track_count": 9},
+            {"bitrate_kbps": 0},
+        ],
+    )
+    def test_out_of_range_override_rejected(
+        self, base_config: FeedConfig, overrides: dict[str, int]
+    ) -> None:
+        with pytest.raises(ConfigLoadError):
+            merge_cli_overrides(base_config, overrides)
+
+    def test_multiple_tracks_redirected_to_rtmp_rejected(self, base_config: FeedConfig) -> None:
+        with pytest.raises(ConfigLoadError, match="only one audio track"):
+            merge_cli_overrides(
+                base_config, {"audio_track_count": 2, "destination": "rtmp://127.0.0.1/live/key"}
+            )
+
+
+class TestAudioOverrideKeepsTrackSettings:
+    def test_settings_kept_and_last_track_repeated(self, base_config: FeedConfig) -> None:
+        eng = AudioTrack(language="eng", profile="aac_low")
+        spa = AudioTrack(language="spa", codec="ac3")
+        config = base_config.model_copy(update={"audio": [eng, spa]})
+        assert merge_cli_overrides(config, {"audio_track_count": 1}).audio == [eng]
+        assert merge_cli_overrides(config, {"audio_track_count": 3}).audio == [eng, spa, spa]
+
+
+class TestUnknownFieldsInFile:
+    def test_typo_is_named_in_error(self, tmp_path: Path) -> None:
+        p = _write(tmp_path, "typo.yaml", _VALID_RTMP_YAML + "duration_second: 30\n")
+        with pytest.raises(ConfigLoadError, match="duration_second: Unknown field"):
+            load_config_from_file(p)
+
+    def test_copied_preset_metadata_is_accepted(self, tmp_path: Path) -> None:
+        p = _write(tmp_path, "copy.yaml", "name: mine\ndescription: x\n" + _VALID_RTMP_YAML)
+        assert load_config_from_file(p).video.codec == "h264"

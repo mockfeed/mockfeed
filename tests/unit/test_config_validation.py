@@ -100,7 +100,8 @@ class TestValidConfigs:
 
     def test_eight_audio_tracks(self) -> None:
         tracks = [{"codec": "aac", "language": "und"}] * 8
-        cfg = FeedConfig.model_validate(make_feed(audio=tracks))
+        output = {"protocol": "udp", "destination": "udp://127.0.0.1:5000"}
+        cfg = FeedConfig.model_validate(make_feed(audio=tracks, output=output))
         assert len(cfg.audio) == 8
 
     def test_audio_all_sources(self) -> None:
@@ -341,7 +342,9 @@ class TestSentinelDestination:
         with pytest.raises(ValidationError, match="sentinel"):
             FeedConfig.model_validate(
                 make_feed(
-                    output=make_output(protocol="srt", destination="srt://replace-me.example.com:9998")
+                    output=make_output(
+                        protocol="srt", destination="srt://replace-me.example.com:9998"
+                    )
                 )
             )
 
@@ -354,7 +357,9 @@ class TestSentinelDestination:
     def test_replace_me_subdomain_rejected(self) -> None:
         with pytest.raises(ValidationError, match="sentinel"):
             FeedConfig.model_validate(
-                make_feed(output=make_output(destination="rtmp://host.replace-me.example.com/live/key"))
+                make_feed(
+                    output=make_output(destination="rtmp://host.replace-me.example.com/live/key")
+                )
             )
 
     def test_normal_hostname_not_affected(self) -> None:
@@ -377,3 +382,42 @@ class TestInvalidDuration:
     def test_duration_too_long(self) -> None:
         with pytest.raises(ValidationError):
             FeedConfig.model_validate(make_feed(duration_seconds=86401))
+
+
+# ---------------------------------------------------------------------------
+# Invalid: unknown fields
+# ---------------------------------------------------------------------------
+
+
+class TestUnknownFields:
+    @pytest.mark.parametrize(
+        "feed",
+        [
+            make_feed(duration_second=30),
+            make_feed(video=make_video() | {"bframe": 0}),
+            make_feed(audio=[{"lang": "eng"}]),
+            make_feed(output=make_output() | {"url": "x"}),
+            make_feed(overlays={"timecodes": True}),
+        ],
+    )
+    def test_unknown_field_rejected(self, feed: dict[str, object]) -> None:
+        with pytest.raises(ValidationError, match="extra_forbidden"):
+            FeedConfig.model_validate(feed)
+
+
+# ---------------------------------------------------------------------------
+# Invalid: multiple audio tracks over FLV
+# ---------------------------------------------------------------------------
+
+
+class TestFlvAudioTracks:
+    @pytest.mark.parametrize("protocol", ["rtmp", "rtmps"])
+    def test_two_tracks_rejected(self, protocol: str) -> None:
+        output = {"protocol": protocol, "destination": f"{protocol}://127.0.0.1/live/key"}
+        with pytest.raises(ValidationError, match="only one audio track"):
+            FeedConfig.model_validate(make_feed(audio=[{}, {}], output=output))
+
+    @pytest.mark.parametrize("protocol", ["srt", "udp"])
+    def test_two_tracks_allowed_over_mpegts(self, protocol: str) -> None:
+        output = {"protocol": protocol, "destination": f"{protocol}://127.0.0.1:5000"}
+        assert len(FeedConfig.model_validate(make_feed(audio=[{}, {}], output=output)).audio) == 2

@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from mockfeed.config.validators import validate_destination_url
 
@@ -18,7 +18,13 @@ _PROTOCOL_CONTAINER: dict[str, Literal["flv", "mpegts"]] = {
 _LANGUAGE_RE = re.compile(r"^[a-z]{2,3}$")
 
 
-class VideoConfig(BaseModel):
+class _StrictModel(BaseModel):
+    """Rejects unknown fields so a typo in a config file is an error, not a silent default."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class VideoConfig(_StrictModel):
     resolution: Literal["480p30", "720p30", "720p60", "1080p30", "1080p60"]
     codec: Literal["h264", "hevc"]
     bitrate_kbps: Annotated[int, Field(ge=500, le=20000)]
@@ -29,7 +35,7 @@ class VideoConfig(BaseModel):
     pix_fmt: Literal["yuv420p", "yuv422p", "yuv444p"] = "yuv420p"
 
 
-class AudioTrack(BaseModel):
+class AudioTrack(_StrictModel):
     codec: Literal["aac", "ac3", "mp2"] = "aac"
     channels: Literal[1, 2, 6] = 2
     sample_rate: Literal[44100, 48000] = 48000
@@ -48,12 +54,12 @@ class AudioTrack(BaseModel):
         return v
 
 
-class OverlayConfig(BaseModel):
+class OverlayConfig(_StrictModel):
     timecode: bool = False
     text: str | None = None
 
 
-class OutputConfig(BaseModel):
+class OutputConfig(_StrictModel):
     protocol: Literal["rtmp", "rtmps", "srt", "udp"]
     destination: str
     container: Literal["flv", "mpegts"] | None = None
@@ -85,7 +91,7 @@ class OutputConfig(BaseModel):
         return self
 
 
-class FeedConfig(BaseModel):
+class FeedConfig(_StrictModel):
     video: VideoConfig
     audio: Annotated[
         list[AudioTrack],
@@ -94,3 +100,12 @@ class FeedConfig(BaseModel):
     overlays: OverlayConfig = Field(default_factory=OverlayConfig)
     output: OutputConfig
     duration_seconds: Annotated[int, Field(ge=10, le=86400)] | None = None
+
+    @model_validator(mode="after")
+    def validate_flv_audio(self) -> Self:
+        if self.output.container == "flv" and len(self.audio) > 1:
+            raise ValueError(
+                f"{self.output.protocol.upper()} (FLV) supports only one audio track, "
+                f"got {len(self.audio)}. Use SRT or UDP for multiple tracks."
+            )
+        return self

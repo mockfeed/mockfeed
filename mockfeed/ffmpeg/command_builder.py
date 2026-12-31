@@ -85,6 +85,8 @@ def _video_encoder_args(video: VideoConfig) -> list[str]:
         # -profile:v main keeps compatibility with MediaLive/IVS decode requirements.
         # -sc_threshold 0 disables scene-cut keyframes so GOP boundaries stay aligned
         # for ABR repackaging.
+        # nal-hrd=cbr pads with filler data; without it, static patterns such as
+        # smptebars compress to a small fraction of the requested bitrate.
         return [
             "-c:v",
             codec,
@@ -104,12 +106,15 @@ def _video_encoder_args(video: VideoConfig) -> list[str]:
             str(gop),
             "-sc_threshold",
             "0",
+            "-x264-params",
+            "nal-hrd=cbr",
             "-bf",
             str(video.bframes),
             "-pix_fmt",
             video.pix_fmt,
         ]
     else:  # hevc / libx265
+        # strict-cbr is the x265 equivalent of nal-hrd=cbr above.
         return [
             "-c:v",
             codec,
@@ -126,7 +131,7 @@ def _video_encoder_args(video: VideoConfig) -> list[str]:
             "-keyint_min",
             str(gop),
             "-x265-params",
-            "scenecut=0",
+            "scenecut=0:hrd=1:strict-cbr=1",
             "-bf",
             str(video.bframes),
             "-pix_fmt",

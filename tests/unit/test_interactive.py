@@ -128,6 +128,14 @@ class TestCustomFlowTwoAudioTracks:
     def test_track2_language(self):
         assert self._run().audio[1].language == "spa"
 
+    def test_rtmp_is_disabled_in_protocol_menu(self):
+        s, t, c = _patch_prompts(selects=self._SELECTS, texts=self._TEXTS, confirms=self._CONFIRMS)
+        with s as select, t, c:
+            run_interactive_flow()
+        menu = next(x for x in select.call_args_list if x.args[0] == "Output protocol:")
+        disabled = {choice.value for choice in menu.kwargs["choices"] if choice.disabled}
+        assert disabled == {"rtmp", "rtmps"}
+
 
 # ---------------------------------------------------------------------------
 # "Until stopped" duration → duration_seconds is None
